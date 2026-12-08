@@ -44,3 +44,7 @@
 | 2026-12-08 | /setup-env 전체 | ✅ | FAILED 0. 손쉬운 사용 켜고 Reload Window 한 번 필요 |
 | 2026-12-08 | API 키 확인 (keys.py check) | ✅ 4/4 | 시스템 `python3` 로 돌리면 requests 없음 → `py -3` 또는 `~/.venvs/naverblog/bin/python` 로 |
 | 2026-12-08 | 조용한 브라우저 ping | ✅ (고친 뒤) | 「내 드라이브」 한글 경로가 NFD 라 qb.py 가 다른 폴더로 봄 → NFC 로 맞춰 비교하게 고침 |
+| 2026-12-08 | /naver-browser 글 넣기·서식·인용구·예약 배너 | ✅ | put · format · quote · banner 모두 됨. banner 는 core.js 의 「프로젝트 안 사진」 검사도 NFD/NFC 라 막혀서 고침 |
+| 2026-12-08 | /naver-browser 사진 22장 넣기 | ✅ (한 장씩) | `photo --after "자리 줄"` 로 한 장씩, 한 자리에 여럿이면 뒤 사진부터. 콜라주는 아직 손으로 |
+| 2026-12-08 | /write-photo 사진 준비 | ✅ (고친 뒤) | 휴대폰 사진의 EXIF 방향이 png 로 바꿀 때 빠져 누움 → stage_photos.py 가 돌려서 저장 |
+| 2026-12-08 | 조용한 브라우저 동작마다 터미널이 열림 | ✅ (고친 뒤) | Claude 를 VS Code 확장 창에서 쓰면 터미널이 없음 → `CLAUDE_CODE_ENTRYPOINT=claude-vscode` 면 터미널로 포커스 안 돌림 |

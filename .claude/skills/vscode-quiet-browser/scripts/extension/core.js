@@ -114,7 +114,9 @@ function bind(c) {
   };
 }
 
+let noTerm = false;   // set per request: Claude runs in the VS Code extension panel, not a terminal (2026-12-08 Mac 「터미널 자꾸 켜지는데」)
 async function backToTerminal() {
+  if (noTerm) return;
   if (vscode.window.terminals.length) await Promise.resolve(vscode.commands.executeCommand('workbench.action.terminal.focus')).catch(() => {});
 }
 
@@ -298,7 +300,8 @@ const OPS = {
     if ((!a.sel && !a.text) || !Array.isArray(a.files) || !a.files.length || a.files.length > 30) throw new Error('sel/text and files needed');
     const root = folder && fs.realpathSync(folder);
     const files = a.files.map(x => {
-      const f = fs.realpathSync(path.resolve(String(x))), r = root ? path.relative(root, f) : '..';
+      // Mac: folder name may come as NFC and the file path as NFD (「내 드라이브」) → compare both as NFC (2026-12-08)
+      const f = fs.realpathSync(path.resolve(String(x))), r = root ? path.relative(root.normalize('NFC'), f.normalize('NFC')) : '..';
       if (r.startsWith('..') || path.isAbsolute(r) || !/\.(png|jpe?g|gif|webp)$/i.test(f)) throw new Error('only pictures inside the project: ' + path.basename(f));
       return f;
     });
@@ -426,6 +429,7 @@ function start(ctx, state) {
         try {
           const a = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');
           if (!Object.hasOwn(OPS, a.op)) throw new Error('unknown op');
+          noTerm = !!a.noterm;
           conn = S.tabs.get(a.tab || S.last) || null;
           out(200, { ok: true, data: await OPS[a.op](a) });
         } catch (e) { out(200, { ok: false, error: String(e.message || e) }); }

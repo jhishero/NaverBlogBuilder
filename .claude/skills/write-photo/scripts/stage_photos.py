@@ -54,8 +54,11 @@ def _save_as_png(src: str, dest: Path) -> bool:
         shutil.copyfile(src, dest)
         return True
     try:
-        from PIL import Image
+        from PIL import Image, ImageOps
         with Image.open(src) as img:
+            # 휴대폰 사진은 방향을 EXIF 로만 적어 둔다 → png 로 바꾸면 그 정보가 빠져 누운 채 올라감
+            # (2026-12-08 우리숲시계 사진 16·18·26 등). 픽셀을 실제로 돌려 놓고 저장한다.
+            img = ImageOps.exif_transpose(img)
             # 투명도 없는 포맷은 RGB로 (jpg→png 안전 변환)
             if img.mode in ("RGBA", "LA", "P"):
                 img = img.convert("RGBA")

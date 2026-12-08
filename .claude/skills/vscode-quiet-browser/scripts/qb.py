@@ -36,6 +36,9 @@ class QBError(Exception):
 
 
 def _call(j, op, **a):
+    # Claude 를 VS Code 확장 창에서 쓰면 터미널이 없으니 확장이 터미널로 포커스를 돌리지 않게 (2026-12-08)
+    if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "claude-vscode":
+        a.setdefault("noterm", True)
     body = json.dumps(dict({k: v for k, v in a.items() if v is not None}, op=op)).encode()
     r = urllib.request.Request(f"http://127.0.0.1:{j['port']}/", body, {"x-token": j["token"]})
     return json.loads(urllib.request.urlopen(r, timeout=90).read())

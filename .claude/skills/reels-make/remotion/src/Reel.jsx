@@ -1,50 +1,94 @@
 import React from 'react';
 import { AbsoluteFill, Img, OffthreadVideo, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import { loadFont } from '@remotion/google-fonts/NotoSansKR';
+import { loadFont as loadNoto } from '@remotion/google-fonts/NotoSansKR';
+import { loadFont as loadNanum } from '@remotion/google-fonts/NanumGothic';
+import { loadFont as loadPoppins } from '@remotion/google-fonts/Poppins';
 
-const { fontFamily } = loadFont('normal', { weights: ['700', '900'] });
+const noto = loadNoto('normal', { weights: ['500', '700', '900'] }).fontFamily;
+const nanum = loadNanum('normal', { weights: ['700', '800'] }).fontFamily;
+const poppins = loadPoppins('normal', { weights: ['600', '700'] }).fontFamily;
 
 // 릴스 화면에서 가려지는 곳(위 ~10%, 아래 ~20%, 오른쪽 단추 줄)을 피해 글자를 둔다
-const POS = { top: { top: 260 }, center: { top: 820 }, bottom: { top: 1240 }, under: { top: 1010 } };   // under = center 글 아래 작은 글
+// upper = 노하우드 릴스·스토리 자리 (화면 위 1/4 쯤, 2026-12-08 know_howood 최근 릴스 3개에서 잼)
+const POS = { top: { top: 260 }, upper: { top: 430 }, center: { top: 820 }, bottom: { top: 1240 }, under: { top: 1010 } };
 
-const Caption = ({ text, pos = 'bottom', size = 76, accent }) => {
+// 자막 모양 (brand.caption 또는 장면마다 style)
+//  box     = 흰 둥근 판 + 검정 글자 (인스타 글자 도구 「배경」 모양, 노하우드 10-27·10-28 릴스·스토리)
+//  outline = 흰 글자 + 검정 테두리, 판 없음 (노하우드 11-12 릴스, 캡컷 기본 자막 모양)
+//  plate   = 반투명 검정 판 + 흰 굵은 글자 + 밑줄 색 (처음 만든 모양)
+const look = (style, size, accent) => {
+  if (style === 'box') return {
+    box: { background: 'rgba(255,255,255,0.97)', borderRadius: 22, padding: '16px 30px' },
+    text: { fontFamily: noto, fontWeight: 500, fontSize: size || 50, lineHeight: 1.32, color: '#111' } };
+  if (style === 'outline') return {
+    box: {},
+    text: { fontFamily: nanum, fontWeight: 700, fontSize: size || 54, lineHeight: 1.3, color: 'white',
+      WebkitTextStroke: '2.5px rgba(0,0,0,0.85)', paintOrder: 'stroke fill', textShadow: '0 2px 6px rgba(0,0,0,0.45)' } };
+  return {
+    box: { background: 'rgba(0,0,0,0.55)', padding: '22px 34px', borderRadius: 18, boxShadow: accent ? `inset 0 -10px 0 ${accent}` : undefined },
+    text: { fontFamily: noto, fontWeight: 900, fontSize: size || 76, lineHeight: 1.3, color: 'white' } };
+};
+
+const Caption = ({ text, pos = 'upper', size, style = 'box', accent, still }) => {
   const f = useCurrentFrame();
-  const o = interpolate(f, [0, 8], [0, 1], { extrapolateRight: 'clamp' });
-  const y = interpolate(f, [0, 8], [30, 0], { extrapolateRight: 'clamp' });
+  const o = still ? 1 : interpolate(f, [0, 8], [0, 1], { extrapolateRight: 'clamp' });
+  const y = still ? 0 : interpolate(f, [0, 8], [24, 0], { extrapolateRight: 'clamp' });
   if (!text) return null;
+  const L = look(style, size, accent);
   return (
-    <div style={{ position: 'absolute', left: 70, right: 130, ...POS[pos], opacity: o, transform: `translateY(${y}px)`, display: 'flex', justifyContent: 'center' }}>
-      <div style={{ fontFamily, fontWeight: 900, fontSize: size, lineHeight: 1.3, color: 'white', textAlign: 'center', whiteSpace: 'pre-line',
-        background: 'rgba(0,0,0,0.55)', padding: '22px 34px', borderRadius: 18, boxShadow: accent ? `inset 0 -10px 0 ${accent}` : undefined }}>
-        {text}
-      </div>
+    <div style={{ position: 'absolute', left: 70, right: 130, ...(POS[pos] || POS.upper), opacity: o, transform: `translateY(${y}px)`, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ ...L.box, ...L.text, textAlign: 'center', whiteSpace: 'pre-line' }}>{text}</div>
     </div>
   );
 };
 
-const Media = ({ s }) => {
+// 끝 카드 (노하우드 10-28 릴스 끝: 어두운 갈색 사진 위 WELCOME TO / KNOW-HOWOOD / 여기는 "노하우드" 입니다.)
+const EndCard = ({ card, still }) => {
   const f = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
-  const fade = interpolate(f, [0, 6], [0, 1], { extrapolateRight: 'clamp' });
-  if (s.type === 'image') {
-    const z = interpolate(f, [0, durationInFrames], [1.0, 1.08]);   // 천천히 확대
-    return <Img src={staticFile(s.file)} style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${z})`, opacity: fade }} />;
-  }
-  return <OffthreadVideo src={staticFile(s.file)} startFrom={Math.round((s.from || 0) * 30)} muted
-    playbackRate={s.speed || 1} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: fade }} />;
+  const o = still ? 1 : interpolate(f, [0, 10], [0, 1], { extrapolateRight: 'clamp' });
+  const gold = card.gold || '#f2c14e';
+  const hi = (t) => String(t || '').split(/(\[[^\]]+\])/).map((p, i) => p.startsWith('[') ? <span key={i} style={{ color: gold }}>{p.slice(1, -1)}</span> : p);
+  return (
+    <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', opacity: o, background: 'rgba(70,30,10,0.55)' }}>
+      <div style={{ textAlign: 'center', color: 'white', padding: '0 90px' }}>
+        <div style={{ fontFamily: poppins, fontWeight: 700, fontSize: 64, letterSpacing: 1 }}>{card.small || 'WELCOME TO'}</div>
+        <div style={{ fontFamily: poppins, fontWeight: 700, fontSize: 150, lineHeight: 1.05, marginTop: 20, whiteSpace: 'pre-line' }}>{card.big || 'KNOW -\nHOWOOD'}</div>
+        <div style={{ fontFamily: noto, fontWeight: 500, fontSize: 56, marginTop: 70 }}>{hi(card.line || '여기는 [“노하우드”] 입니다.')}</div>
+        <div style={{ fontFamily: noto, fontWeight: 500, fontSize: 40, marginTop: 50, lineHeight: 1.5, whiteSpace: 'pre-line' }}>{hi(card.sub || '노하우 중심,\n[목공 교육 공방]에서 목공에 도전하세요')}</div>
+        {card.url ? <div style={{ fontFamily: poppins, fontWeight: 600, fontSize: 34, marginTop: 120 }}>{card.url}</div> : null}
+      </div>
+    </AbsoluteFill>
+  );
 };
 
-export const Reel = ({ scenes = [], fps = 30, brand = {} }) => {
+const Media = ({ s, still }) => {
+  const f = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const fade = still ? 1 : interpolate(f, [0, 6], [0, 1], { extrapolateRight: 'clamp' });
+  // fit: cover(꽉 채움, 기본) · contain(스크린샷·문서 — 위아래 검정, 노하우드 11-12 릴스 견적서·문자 장면)
+  const fit = s.fit === 'contain' ? 'contain' : 'cover';
+  if (s.type === 'image') {
+    const z = still || fit === 'contain' ? 1 : interpolate(f, [0, durationInFrames], [1.0, 1.08]);   // 천천히 확대
+    return <Img src={staticFile(s.file)} style={{ width: '100%', height: '100%', objectFit: fit, transform: `scale(${z})`, opacity: fade }} />;
+  }
+  return <OffthreadVideo src={staticFile(s.file)} startFrom={Math.round((s.from || 0) * 30)} muted
+    playbackRate={s.speed || 1} style={{ width: '100%', height: '100%', objectFit: fit, opacity: fade }} />;
+};
+
+export const Reel = ({ scenes = [], fps = 30, brand = {}, still = false }) => {
   let at = 0;
+  const base = brand.caption || 'box';
   return (
     <AbsoluteFill style={{ backgroundColor: 'black' }}>
       {scenes.map((s, i) => {
         const len = Math.round((s.dur || 3) * fps), from = at; at += len;
+        const st = s.style || base;
         return (
           <Sequence key={i} from={from} durationInFrames={len}>
-            <Media s={s} />
-            <Caption text={s.text} pos={s.pos} size={s.size} accent={brand.accent} />
-            {s.sub ? <Caption text={s.sub} pos={s.pos === 'center' ? 'under' : 'center'} size={48} /> : null}
+            {s.file ? <Media s={s} still={still} /> : null}
+            {s.card ? <EndCard card={s.card} still={still} /> : null}
+            <Caption text={s.text} pos={s.pos || (s.fit === 'contain' ? 'bottom' : 'upper')} size={s.size} style={st} accent={brand.accent} still={still} />
+            {s.sub ? <Caption text={s.sub} pos={s.pos === 'center' ? 'under' : 'center'} size={st === 'plate' ? 48 : 40} style={st} still={still} /> : null}
           </Sequence>
         );
       })}

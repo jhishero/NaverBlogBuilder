@@ -3,10 +3,13 @@
   py -3 build.py <장면표.json>            영상 만들기
   py -3 build.py <장면표.json> --still N   N초 장면 한 장만 png 로 (빨리 보기)
   py -3 build.py --setup                   작업 폴더·Remotion 설치만
+  장면표에 "kind": "story" 면 장면마다 스토리 그림 한 장(png, 1080×1920) — 영상 없이
 
 장면표:
   {"name": "20261208_우리숲시계", "brand": {"accent": "#0011ff"},
-   "scenes": [{"src": "<사진·영상 절대경로>", "from": 48, "dur": 2.5, "text": "자막", "pos": "top|center|bottom", "sub": "작은 글"}]}
+   "scenes": [{"src": "<사진·영상 절대경로>", "from": 48, "dur": 2.5, "text": "자막", "pos": "upper|top|center|bottom", "sub": "작은 글"}]}
+  brand.caption = box(흰 판 검정 글자, 노하우드 기본) | outline(흰 글자 테두리) | plate · 장면마다 style 로 바꿈
+  fit = contain (스크린샷·문서, 위아래 검정) · card = {"url": …} 끝 카드 (src 없으면 갈색 바탕만)
 
 - 원본(remotion/)은 프로젝트 안(git), 설치·렌더는 ~/.cache/naverblog-reels (구글 드라이브 동기화 피함, node_modules 수만 개).
 - Node 는 setup-env 가 설치: Mac ~/.local/node · Windows Program Files\\nodejs (winget) → 없으면 PATH 의 node.
@@ -70,10 +73,13 @@ def prep(spec):
     pub.mkdir(parents=True)
     scenes = []
     for i, s in enumerate(spec["scenes"], 1):
+        t = dict(s)
+        if not s.get("src"):   # 끝 카드처럼 사진 없는 장면
+            scenes.append(t)
+            continue
         src = pathlib.Path(os.path.expanduser(s["src"]))
         if not src.exists():
             sys.exit(f"NO_FILE {i}: {src}")
-        t = dict(s)
         if src.suffix.lower() in IMG:
             from PIL import Image, ImageOps
             im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
@@ -94,7 +100,7 @@ def prep(spec):
         t["file"] = f"{spec['name']}/{name}"
         t.pop("src", None)
         scenes.append(t)
-    return {"fps": 30, "scenes": scenes, "brand": spec.get("brand", {})}
+    return {"fps": 30, "scenes": scenes, "brand": spec.get("brand", {}), "still": spec.get("kind") == "story"}
 
 
 def main():
@@ -112,6 +118,16 @@ def main():
     od = OUT / spec["name"]
     od.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(spec_path, od / "장면표.json")
+    if spec.get("kind") == "story":   # 스토리: 장면마다 그림 한 장
+        at = 0
+        for i, s in enumerate(spec["scenes"], 1):
+            png = od / f"스토리_{i:02d}.png"
+            r = npx("remotion", "still", "src/index.jsx", "Reel", str(png), f"--props={pf}", f"--frame={at + 1}")
+            if r.returncode:
+                sys.exit("STILL_FAIL")
+            at += round(float(s.get("dur", 3)) * 30)
+            print("STORY_OK", png)
+        return
     if "--still" in a:
         sec = float(a[a.index("--still") + 1])
         png = od / f"미리보기_{sec:g}s.png"

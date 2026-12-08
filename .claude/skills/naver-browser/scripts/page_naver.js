@@ -58,6 +58,12 @@ module.exports = {
     // turn ONE paragraph (chosen by how it starts) into a quote box (소제목). layout: quotation_line = 인용구2 세로선. style keys like style fn.
     quote: `a => { ${ED} const id = () => 'SE-' + crypto.randomUUID(), C = D.document.components; const tx = p => p.nodes.map(x => x.value || '').join('');
       const hits = []; C.forEach((c, ci) => { if (c['@ctype'] === 'text') c.value.forEach((p, pi) => { if (tx(p).startsWith(a.start)) hits.push([ci, pi]); }); });
+      if (!hits.length) {   // already a quote → only change its look (layout), 2026-12-08 「부제목을 큰따옴표로」
+        const qs = C.filter(c => c['@ctype'] === 'quotation' && c.value.some(p => tx(p).startsWith(a.start)));
+        if (qs.length !== 1) return { why: 'para-count', found: qs.length };
+        qs[0].layout = a.layout || 'quotation_line'; E.setDocumentData(D);
+        return { relayout: qs[0].layout, comps: E.getDocumentData().document.components.filter(x => x['@ctype'] === 'quotation').length };
+      }
       if (hits.length !== 1) return { why: 'para-count', found: hits.length };
       const [ci, pi] = hits[0], c = C[ci], p = JSON.parse(JSON.stringify(c.value[pi])); p.id = id();
       p.nodes = [Object.assign(JSON.parse(JSON.stringify(p.nodes.find(x => x['@ctype'] === 'textNode') || p.nodes[0])), { id: id(), value: tx(p) })];

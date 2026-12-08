@@ -12,6 +12,7 @@
   naver.py lines --out <파일>               글 전체를 한 줄 = 한 문단으로 꺼냄. 사진 등은 [[1:image]] 한 줄
   naver.py put <파일> [--title 제목]        고친 줄들을 한 번에 넣기. 같은 문단은 서식 그대로, [[…]] 줄은 순서대로 모두 있어야 함
   naver.py style "문단 앞부분" [--words 그중 낱말] [--size 24] [--bold|--no-bold] [--color #0078cb]   글자 모양 (크기 11·13·15·16·19·24·28·30·34·38)
+  naver.py format [--emph "문단 앞부분=>낱말" ...] [--no-view]   활성 페르소나 editor_style 한 번에 (글씨체·크기·정렬·강조·화면 모드)
   naver.py undo                             마지막 edit 전으로 되돌리기 (그 뒤에 손으로 고친 것도 사라짐)
   naver.py para <번호> --old <지금 문단 앞부분> --file <utf8>   그 문단 하나만 새 글로 바꾸기 (줄바꿈 = 새 문단)
   naver.py photo <그림> ...                 글쓰기 화면에 사진 한 장씩 넣기 (파일 창 안 뜸, 프로젝트 안 그림만, 지금 커서 자리)
@@ -191,15 +192,93 @@ p = sp.add_parser("visit"); p.add_argument("urls", nargs="+"); p.add_argument("-
 p = sp.add_parser("buddy"); p.add_argument("ids", nargs="+"); p.add_argument("--group"); p.add_argument("--msg-file"); p.add_argument("--send", action="store_true")
 sp.add_parser("write")
 sp.add_parser("read"); sp.add_parser("undo")
-p = sp.add_parser("quote"); p.add_argument("start"); p.add_argument("--layout", default="quotation_line")   # 소제목 = 인용구2(세로선) + 24·굵게·#0078cb
+p = sp.add_parser("quote"); p.add_argument("start"); p.add_argument("--layout", default=None)   # 소제목 = 인용구2(세로선) + 24·굵게·#0078cb · 큰따옴표(인용구1) = --layout default · 이미 인용구면 모양만 바꿈
 p = sp.add_parser("style"); p.add_argument("start"); p.add_argument("--words"); p.add_argument("--size", type=int, choices=[11, 13, 15, 16, 19, 24, 28, 30, 34, 38]); p.add_argument("--bold", action="store_true"); p.add_argument("--no-bold", action="store_true"); p.add_argument("--color")
 p = sp.add_parser("lines"); p.add_argument("--out", required=True)
 p = sp.add_parser("put"); p.add_argument("file"); p.add_argument("--title")
 p = sp.add_parser("edit"); p.add_argument("edits", nargs="+"); p.add_argument("--all", action="store_true")
 p = sp.add_parser("para"); p.add_argument("no", type=int); p.add_argument("--old", required=True); p.add_argument("--file", required=True)
 p = sp.add_parser("photo"); p.add_argument("files", nargs="+"); p.add_argument("--after"); p.add_argument("--blank", action="store_true")
-p = sp.add_parser("banner"); p.add_argument("file"); p.add_argument("url")   # 글 맨 끝에 그림 + 그 그림에 링크 (place-banner, 12-07)
+p = sp.add_parser("banner"); p.add_argument("file", nargs="?"); p.add_argument("url", nargs="?")   # 글 맨 끝에 그림 + 그 그림에 링크 (place-banner, 12-07). 둘 다 없으면 페르소나 closing_banner (12-08)
+p = sp.add_parser("format"); p.add_argument("--emph", nargs="*", default=[], metavar="문단앞부분=>낱말"); p.add_argument("--no-view", action="store_true")   # 페르소나 editor_style 한 번에 (12-08)
 a = ap.parse_args()
+
+
+def editor_style():
+    """활성 페르소나의 editor_style (2026-12-08 작성자: 「앞으로 블로그 글쓸때 저런식으로 할거야」)."""
+    try:
+        name = json.loads((ROOT / "docs/20.working/22.state/.active_persona.json").read_text(encoding="utf8"))["active"]
+        return name, json.loads((ROOT / f"config/personas/{name}.json").read_text(encoding="utf8")).get("editor_style")
+    except Exception:
+        return None, None
+
+
+def apply_format(br, page, bak):
+    """글씨체·크기(없는 곳만)·정렬은 글 데이터로 한 번에, 강조 낱말은 style 로, 끝으로 화면 모드."""
+    name, es = editor_style()
+    if not es:
+        sys.exit(f"STOP 페르소나 「{name}」에 editor_style 이 없음 (config/personas/{name}.json)")
+    d = page("data")
+    if re.search(r'\.gif["?]', json.dumps(d), re.I):
+        sys.exit("STOP 움짤(GIF)이 있음 — 글 데이터를 통째로 넣으면 움짤이 깨짐. 움짤 넣기 전에 format 하기")
+    bak.write_text(json.dumps(d, ensure_ascii=False), encoding="utf8")
+    n = 0
+    for c in d["document"]["components"]:
+        if c["@ctype"] != "text":
+            continue
+        for p in c["value"]:
+            if es.get("align"):
+                p["style"] = dict(p.get("style") or {"@ctype": "paragraphStyle"}, align=es["align"])
+            for x in p["nodes"]:
+                if x.get("@ctype") != "textNode":
+                    continue
+                st = x.setdefault("style", {"@ctype": "nodeStyle"})
+                if es.get("fontFamily"):
+                    st["fontFamily"] = es["fontFamily"]
+                if es.get("fontSizeCode") and not st.get("fontSizeCode"):
+                    st["fontSizeCode"] = es["fontSizeCode"]
+            n += 1
+    sp = 0
+    if es.get("photo_spacing"):  # 사진 윗줄·아랫줄 한 칸씩 (12-08 작성자 「사진 윗줄과 아랫줄은 엔터를 쳐서 한칸씩 띄워줘」)
+        import copy, uuid
+        cs = d["document"]["components"]
+        ptext = lambda p: "".join(x.get("value", "") for x in p["nodes"] if x.get("@ctype") == "textNode").strip()
+
+        def blank(p):
+            q = copy.deepcopy(p); q["id"] = f"SE-{uuid.uuid4()}"
+            q["nodes"] = [dict(copy.deepcopy(next((x for x in p["nodes"] if x.get("@ctype") == "textNode"), {"@ctype": "textNode"})), value="", id=f"SE-{uuid.uuid4()}")]
+            q["nodes"][0].pop("link", None)
+            st = q["nodes"][0].get("style") or {}
+            st.pop("bold", None); st.pop("fontColor", None)
+            return q
+        for k, c in enumerate(cs):
+            if c["@ctype"] not in ("image", "imageStrip", "imageGroup"):
+                continue
+            if k > 0 and cs[k - 1]["@ctype"] == "text" and cs[k - 1]["value"] and ptext(cs[k - 1]["value"][-1]):
+                cs[k - 1]["value"].append(blank(cs[k - 1]["value"][-1])); sp += 1
+            if k + 1 < len(cs) and cs[k + 1]["@ctype"] == "text" and cs[k + 1]["value"] and ptext(cs[k + 1]["value"][0]):
+                cs[k + 1]["value"].insert(0, blank(cs[k + 1]["value"][0])); sp += 1
+    page("restore", data=d)
+    if sp:
+        print(f"  사진 위아래 빈 줄 더함: {sp}곳")
+    print(f"[{name}] {es.get('font')} · 정렬 {es.get('align')} · 크기 {es.get('size')}(정해지지 않은 곳만): {n}문단")
+    em = es.get("emphasis") or {}
+    for x in a.emph:
+        start, sep, word = x.partition("=>")
+        if not sep or not word:
+            sys.exit(f"BAD_EMPH {x}  (문단앞부분=>낱말)")
+        r = page("style", start=start, words=word, style={"bold": em.get("bold", True), "fontColor": em.get("fontColor", "#0011ff")})
+        print("  강조" if not r.get("why") else "  STOP 강조 못 함", word, "" if not r.get("why") else r)
+    if es.get("view_mode") and not a.no_view:
+        names = {"tablet": "테블릿 화면", "mobile": "모바일 화면", "desktop": "PC 화면"}
+        want = names.get(es["view_mode"], es["view_mode"])
+        for _ in range(4):
+            got = (br.query(sel="button.__mode-button", hidden=True).get("items") or [{}])[0].get("name")
+            if got == want or got is None:
+                break
+            br.click(sel="button.__mode-button")
+            time.sleep(0.5)
+        print("  화면 모드:", got or "단추 못 찾음")
 try:
     if a.cmd == "latest":
         for b in a.ids:
@@ -220,16 +299,26 @@ try:
         visit(a)
     elif a.cmd == "buddy":
         buddy(a)
-    elif a.cmd in ("read", "edit", "undo", "lines", "put", "style", "quote"):
+    elif a.cmd in ("read", "edit", "undo", "lines", "put", "style", "quote", "format"):
         br = qb.Browser("naver-write")
         page = lambda fn, **k: br.plugin(name="naver", fn=fn, args=k)
         bak = ROOT / "docs/20.working/22.state/.typing/edit_before.json"
+        if a.cmd == "format":
+            apply_format(br, page, bak)
+            sys.exit()
         if a.cmd == "lines":
             r = page("lines")
             pathlib.Path(a.out).write_text(NL.join(r["lines"]), encoding="utf8")
             print(f"{len(r['lines'])}줄 → {a.out} | 제목: {r['title']}")
             sys.exit()
         if a.cmd == "quote":
+            if not a.layout:   # 페르소나 editor_style.subheading (노하우드 = quote_default 큰따옴표, 2026-12-08) · 없으면 세로선
+                try:
+                    pn = json.loads((ROOT / "docs/20.working/22.state/.active_persona.json").read_text(encoding="utf8"))["active"]
+                    sh = json.loads((ROOT / f"config/personas/{pn}.json").read_text(encoding="utf8")).get("editor_style", {}).get("subheading", "")
+                except Exception:
+                    sh = ""
+                a.layout = "default" if sh == "quote_default" else "quotation_line"
             bak.write_text(json.dumps(page("data"), ensure_ascii=False), encoding="utf8")
             r = page("quote", start=a.start, layout=a.layout, style={"fontSizeCode": "fs24", "bold": True, "fontColor": "#0078cb"})
             sys.exit(f"STOP 바꾸지 않음: {r}" if r.get("why") else print("인용구로 바꿈:", a.start, "| 인용구", r["comps"], "개"))
@@ -338,6 +427,19 @@ try:
             if i < len(L) and is_tag(L[i]):
                 print("한 줄 띄움:", page("put", lines=L[:i] + [""] + L[i:]).get("sameBlocks"))
     elif a.cmd == "banner":
+        if not a.file:  # 페르소나 고정 배너 (2026-12-08 작성자: 「앞으로 이 사진과 링크는 항상 들어가게 해줘」)
+            pname, cb = None, None
+            try:
+                pname = json.loads((ROOT / "docs/20.working/22.state/.active_persona.json").read_text(encoding="utf8"))["active"]
+                cb = json.loads((ROOT / f"config/personas/{pname}.json").read_text(encoding="utf8")).get("closing_banner")
+            except Exception:
+                pass
+            if not cb:
+                sys.exit(f"STOP 페르소나 「{pname}」에 closing_banner 가 없음 — 그림과 주소를 직접 주기")
+            a.file, a.url = str(ROOT / cb["image"]), cb["link"]
+            d = qb.Browser("naver-write").plugin(name="naver", fn="data", args={})
+            if any(c.get("@ctype") == "image" and (c.get("link") if isinstance(c.get("link"), str) else (c.get("link") or {}).get("url")) == a.url for c in d["document"]["components"]):
+                print("이미 있음: 글에 같은 링크 그림이 있어 넣지 않음"); sys.exit(0)
         # 글 맨 끝 문단 끝에 커서 → 그림 올리기 → 그 그림 선택 → 그림 단추줄 「링크」 → 주소 → 링크 입력 (화면으로만, 글 데이터를 다시 넣지 않아 움짤이 안 깨짐)
         if not re.match(r"https?://", a.url):
             sys.exit("STOP 링크는 http(s) 주소")

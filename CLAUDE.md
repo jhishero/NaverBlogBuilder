@@ -131,6 +131,7 @@
 | 포토크래프트 견본 카탈로그 (번호로 지시) | `docs/90.reference/97.guides/포토크래프트_견본.html` (기법 원본: `.claude/skills/photocraft/references/techniques/*.json`) | `techniques_catalog.py`로 생성 |
 | 썸네일 수집 (블로그 참고 이미지 모음, 네이버 주제별) | `docs/90.reference/92.clips/thumbnails/{YYYYMMDD}_{주제}/` (`img/` + `data.json` + `index.html`) | `20261124_토픽별/` — photocraft `collect_thumbs.py --topics`로 생성 |
 | 릴스 참고 수집 (`/reels-ref`) | `docs/90.reference/92.clips/reels/{YYYYMMDD}_{주제}/` (`covers/` + `img/{NN}_{초}s.jpg` + `reels.jsonl` + `기준표.md`) · 갤러리 1개: `docs/90.reference/92.clips/reels/index.html` (전체 수집 카드·검색) | `20261127_장면샘플/` |
+| 릴스 영상 (`/reels-make`, Remotion) | `docs/30.output/35.reels/{YYYYMMDD}_{주제}/` (mp4 + `장면표.json`, git 제외) · 설치·렌더 작업 폴더 `~/.cache/naverblog-reels` (드라이브 밖) | `20261208_우리숲시계.mp4` |
 | 포토샵 예상도 (`/sketch`) | 캔버스: `docs/10.input/images/{날짜}_{주제}/예상도.excalidraw` (일회성) · 읽은 PNG: `docs/40.buildlog/images/{날짜}_{주제}/` | `예상도_1_1x1.png` |
 
 > **이미지 작업은 일회성**: 시안·PSD·PNG·예상도 캔버스는 작업 중에만 쓰고, 끝나면 `/photocraft` 정리(`cleanup.py`, 확인 후 삭제)로 결과 폴더엔 **최종 JPG만** 남긴다. **받은 소재(`docs/10.input/images/`)는 지우지 않는다.**
@@ -194,6 +195,7 @@ Remotion 스튜디오·개발 서버 미리보기(`localhost:<포트>`)·claude.
 | `/naversearch` | 네이버 검색 화면(로컬 HTML): 블로그·뉴스·카페 등 검색, 데이터랩 트렌드·쇼핑 인기검색어, 구글 급상승 | `/naversearch` |
 | `/trend` | 트렌드 키워드 검색 | `/trend IT` |
 | `/monthly` | 이달의 블로그 수집 | `/monthly add` |
+| `/reels-make` | 릴스 만들기(Remotion): 작업 사진·영상에서 컷을 골라 자막 넣은 세로 mp4 (음악은 인스타 앱에서) | `/reels-make 우리숲시계`, `릴스로 만들자` |
 | `/reels-ref` | 인스타 릴스 참고 수집 (만드는 게 아님): 수집용 계정으로 해시태그 검색 → 우리가 만들 수 있는 카드뉴스형 릴스만 골라 화면 바뀌는 순간만 캡처 → 기준표·갤러리 | `/reels-ref 카드뉴스`, `/reels-ref 내 글` |
 
 ### 블로거/페르소나 관리

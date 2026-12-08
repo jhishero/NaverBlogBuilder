@@ -1,0 +1,128 @@
+"""릴스 만들기 — 장면표(json) 하나로 세로 1080×1920 mp4 를 만든다 (Remotion).
+
+  py -3 build.py <장면표.json>            영상 만들기
+  py -3 build.py <장면표.json> --still N   N초 장면 한 장만 png 로 (빨리 보기)
+  py -3 build.py --setup                   작업 폴더·Remotion 설치만
+
+장면표:
+  {"name": "20261208_우리숲시계", "brand": {"accent": "#0011ff"},
+   "scenes": [{"src": "<사진·영상 절대경로>", "from": 48, "dur": 2.5, "text": "자막", "pos": "top|center|bottom", "sub": "작은 글"}]}
+
+- 원본(remotion/)은 프로젝트 안(git), 설치·렌더는 ~/.cache/naverblog-reels (구글 드라이브 동기화 피함, node_modules 수만 개).
+- Node 는 setup-env 가 설치: Mac ~/.local/node · Windows Program Files\\nodejs (winget) → 없으면 PATH 의 node.
+- 영상은 쓸 구간만 잘라(소리 뺌) 넣는다. 음악은 인스타그램 앱에서 고른다(저작권).
+- 결과: docs/30.output/35.reels/{name}/{name}.mp4 (+ 장면표 복사본)
+"""
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+SKILL = HERE.parent
+ROOT = SKILL.parents[2]
+SRC = SKILL / "remotion"
+WORK = pathlib.Path.home() / ".cache" / "naverblog-reels"
+OUT = ROOT / "docs" / "30.output" / "35.reels"
+IMG = {".jpg", ".jpeg", ".png", ".webp", ".heic"}
+
+
+def env():
+    e = dict(os.environ)
+    nbs = [pathlib.Path.home() / ".local" / "node" / "bin"]  # Mac (setup-env)
+    if os.name == "nt":  # Windows: winget OpenJS.NodeJS.LTS (터미널이 설치 전에 켜졌어도 찾게)
+        nbs.append(pathlib.Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "nodejs")
+    for nb in nbs:
+        if nb.exists():
+            e["PATH"] = str(nb) + os.pathsep + e.get("PATH", "")
+    return e
+
+
+def npx(*args, **kw):
+    exe = "npx.cmd" if os.name == "nt" else "npx"
+    return subprocess.run([exe, *args], cwd=WORK, env=env(), **kw)
+
+
+def setup():
+    WORK.mkdir(parents=True, exist_ok=True)
+    # 원본을 작업 폴더로 (package.json 이 바뀌었으면 다시 설치)
+    old = (WORK / "package.json").read_text(encoding="utf8") if (WORK / "package.json").exists() else ""
+    new = (SRC / "package.json").read_text(encoding="utf8")
+    if (WORK / "src").exists():
+        shutil.rmtree(WORK / "src")
+    shutil.copytree(SRC / "src", WORK / "src")
+    (WORK / "package.json").write_text(new, encoding="utf8")
+    if old != new or not (WORK / "node_modules" / ".bin").exists():
+        exe = "npm.cmd" if os.name == "nt" else "npm"
+        r = subprocess.run([exe, "install", "--no-audit", "--no-fund"], cwd=WORK, env=env())
+        if r.returncode:
+            sys.exit("SETUP_FAIL npm install")
+    print("SETUP_OK", WORK)
+
+
+def prep(spec):
+    """장면 재료를 public/<name>/ 에: 영상은 구간만 잘라 h264(소리 없음), 사진은 방향 바로잡아 jpg."""
+    pub = WORK / "public" / spec["name"]
+    if pub.exists():
+        shutil.rmtree(pub)
+    pub.mkdir(parents=True)
+    scenes = []
+    for i, s in enumerate(spec["scenes"], 1):
+        src = pathlib.Path(os.path.expanduser(s["src"]))
+        if not src.exists():
+            sys.exit(f"NO_FILE {i}: {src}")
+        t = dict(s)
+        if src.suffix.lower() in IMG:
+            from PIL import Image, ImageOps
+            im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
+            im.thumbnail((2160, 2160))
+            name = f"{i:02d}.jpg"
+            im.save(pub / name, quality=90)
+            t["type"] = "image"
+        else:
+            name = f"{i:02d}.mp4"
+            dur = float(s.get("dur", 3)) * float(s.get("speed", 1)) + 0.5
+            r = npx("remotion", "ffmpeg", "-v", "error", "-y", "-ss", str(s.get("from", 0)), "-i", str(src), "-t", str(dur),
+                    "-an", "-vf", "scale=1080:-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+                    str(pub / name), capture_output=True, text=True)
+            if r.returncode:
+                sys.exit(f"CUT_FAIL {i}: {r.stderr[-400:]}")
+            t["type"] = "video"
+            t["from"] = 0
+        t["file"] = f"{spec['name']}/{name}"
+        t.pop("src", None)
+        scenes.append(t)
+    return {"fps": 30, "scenes": scenes, "brand": spec.get("brand", {})}
+
+
+def main():
+    a = sys.argv[1:]
+    if a and a[0] == "--setup":
+        return setup()
+    if not a:
+        sys.exit(__doc__)
+    spec_path = pathlib.Path(a[0]).resolve()
+    spec = json.loads(spec_path.read_text(encoding="utf8"))
+    setup()
+    props = prep(spec)
+    pf = WORK / "props.json"
+    pf.write_text(json.dumps(props, ensure_ascii=False), encoding="utf8")
+    od = OUT / spec["name"]
+    od.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(spec_path, od / "장면표.json")
+    if "--still" in a:
+        sec = float(a[a.index("--still") + 1])
+        png = od / f"미리보기_{sec:g}s.png"
+        r = npx("remotion", "still", "src/index.jsx", "Reel", str(png), f"--props={pf}", f"--frame={int(sec * 30)}")
+        sys.exit(r.returncode or print("STILL_OK", png))
+    mp4 = od / f"{spec['name']}.mp4"
+    r = npx("remotion", "render", "src/index.jsx", "Reel", str(mp4), f"--props={pf}", "--codec=h264", "--concurrency=4")
+    if r.returncode:
+        sys.exit("RENDER_FAIL")
+    print("RENDER_OK", mp4, f"{mp4.stat().st_size / 1e6:.1f}MB", f"{sum(s.get('dur', 3) for s in spec['scenes']):.1f}s")
+
+
+if __name__ == "__main__":
+    main()

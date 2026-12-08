@@ -1,0 +1,18 @@
+{
+  "name": "naverblog-reels",
+  "private": true,
+  "version": "1.0.0",
+  "description": "릴스 만들기 (reels-make 스킬). 원본은 프로젝트 안, 설치·렌더는 ~/.cache/naverblog-reels 에서 (구글 드라이브 동기화 피함)",
+  "scripts": {
+    "studio": "remotion studio src/index.jsx",
+    "render": "remotion render src/index.jsx Reel"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "@remotion/google-fonts": "4.0.549",
+    "@remotion/transitions": "4.0.549",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.549"
+  }
+}

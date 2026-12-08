@@ -191,8 +191,29 @@ if ($codeC) {
   Step 'ext nbb.simple-opener' { if (@(& $codeC --list-extensions 2>$null) -contains 'nbb.simple-opener') { '/naversearch (vsix in project)' } } { & $codeC --install-extension $vsix --force | Out-Null; $script:needReload = $true } | Out-Null
 } else { Add-Result 'vscode extensions' 'SKIPPED (no code command)' '' }
 
+# 7-4. Node.js LTS + Remotion (/reels-make, 2026-12-08). Remotion installs to ~\.cache\naverblog-reels (outside Google Drive).
+function Get-NodeVer {
+  $c = Get-Command node -ErrorAction SilentlyContinue
+  if (-not $c) { $p = Join-Path $env:ProgramFiles 'nodejs\node.exe'; if (Test-Path $p) { $c = Get-Item $p } }
+  if ($c) { try { (& $(if ($c.Source) { $c.Source } else { $c.FullName }) --version 2>$null) } catch { $null } }
+}
+Step 'node.js (LTS)' { Get-NodeVer } { Invoke-Winget 'OpenJS.NodeJS.LTS' } | Out-Null
+$reelsWork = Join-Path $env:USERPROFILE '.cache\naverblog-reels'
+$reelsSrc  = Join-Path $Root '.claude\skills\reels-make\remotion'
+if ((Get-NodeVer) -and (Get-Command py -ErrorAction SilentlyContinue)) {
+  Step 'remotion (/reels-make)' {
+    $a = Join-Path $reelsSrc 'package.json'; $b = Join-Path $reelsWork 'package.json'
+    if ((Test-Path $b) -and ((Get-FileHash $a).Hash -eq (Get-FileHash $b).Hash) -and (Test-Path (Join-Path $reelsWork 'node_modules\.bin\remotion.cmd'))) {
+      'remotion ' + ((Get-Content (Join-Path $reelsWork 'node_modules\remotion\package.json') -Raw | ConvertFrom-Json).version)
+    }
+  } {
+    $nd = Join-Path $env:ProgramFiles 'nodejs'; if ((Test-Path $nd) -and ($env:Path -notlike "*$nd*")) { $env:Path += ";$nd" }
+    py -3.12 (Join-Path $Root '.claude\skills\reels-make\scripts\build.py') --setup
+  } | Out-Null
+} else { Add-Result 'remotion (/reels-make)' 'SKIPPED (no node or python)' '' }
+
 # 7-1b. Working folders the scripts write into (a fresh copy has none: 2026-12-07 other PC ".typing missing").
-$wd = @('docs/20.working/21.scraped', 'docs/20.working/22.state/.typing', 'docs/20.working/23.drafts', 'docs/30.output/31.posts', 'docs/30.output/32.reviews', 'docs/30.output/33.reports', 'docs/10.input')
+$wd = @('docs/20.working/21.scraped', 'docs/20.working/22.state/.typing', 'docs/20.working/23.drafts', 'docs/30.output/31.posts', 'docs/30.output/32.reviews', 'docs/30.output/33.reports', 'docs/30.output/35.reels', 'docs/10.input')
 $miss = @($wd | Where-Object { -not (Test-Path (Join-Path $Root $_)) })
 if ($miss.Count -eq 0) { Add-Result 'working folders' 'OK' '' }
 elseif ($CheckOnly) { Add-Result 'working folders' 'MISSING' ($miss -join ', ') }

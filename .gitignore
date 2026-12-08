@@ -19,6 +19,8 @@ docs/30.output/32.reviews/*
 !docs/30.output/32.reviews/.gitkeep
 docs/30.output/33.reports/*
 !docs/30.output/33.reports/.gitkeep
+docs/30.output/35.reels/*
+!docs/30.output/35.reels/.gitkeep
 
 # === 실운영 페르소나 (샘플만 공유) ===
 config/personas/*.json

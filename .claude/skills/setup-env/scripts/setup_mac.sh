@@ -148,9 +148,36 @@ else
   res "quiet browser" "SKIPPED (no code command)"
 fi
 
+# 7-4. Node.js LTS + Remotion (/reels-make, 2026-12-08 "리모션으로 하자").
+#      Node goes to ~/.local/node (no sudo / no Homebrew), checked against nodejs.org SHASUMS256.
+#      Remotion installs to ~/.cache/naverblog-reels (outside Google Drive: node_modules is tens of thousands of files).
+NODE_DIR="$HOME/.local/node"
+chk_node() { [ -x "$NODE_DIR/bin/node" ] && "$NODE_DIR/bin/node" --version; }
+ins_node() {
+  local py="$VENV/bin/python"; [ -x "$py" ] || py=python3
+  local V; V="$(curl -fsSL https://nodejs.org/dist/index.json | "$py" -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]))')" || return 1
+  local A=arm64; [ "$(uname -m)" = x86_64 ] && A=x64
+  local F="node-$V-darwin-$A.tar.gz" T; T="$(mktemp -d)"
+  curl -fsSL "https://nodejs.org/dist/$V/$F" -o "$T/$F" && curl -fsSL "https://nodejs.org/dist/$V/SHASUMS256.txt" -o "$T/SUMS" || return 1
+  [ "$(shasum -a 256 "$T/$F" | cut -d' ' -f1)" = "$(grep " $F\$" "$T/SUMS" | cut -d' ' -f1)" ] || { echo "node checksum mismatch"; return 1; }
+  rm -rf "$NODE_DIR"; mkdir -p "$NODE_DIR" && tar -xzf "$T/$F" -C "$NODE_DIR" --strip-components 1
+  rm -rf "$T"
+  for rc in "$HOME/.zshrc" "$HOME/.bash_profile"; do
+    grep -qs 'HOME/.local/node/bin' "$rc" || echo 'export PATH="$HOME/.local/node/bin:$PATH"' >> "$rc"
+  done
+}
+step "node.js (LTS)" chk_node ins_node
+REELS_WORK="$HOME/.cache/naverblog-reels"; REELS_SRC="$ROOT/.claude/skills/reels-make/remotion"
+chk_remotion() {
+  cmp -s "$REELS_SRC/package.json" "$REELS_WORK/package.json" && [ -e "$REELS_WORK/node_modules/.bin/remotion" ] &&
+    echo "remotion $(grep -o '"version": *"[^"]*"' "$REELS_WORK/node_modules/remotion/package.json" | cut -d'"' -f4)"
+}
+ins_remotion() { PATH="$NODE_DIR/bin:$PATH" "$VENV/bin/python" "$ROOT/.claude/skills/reels-make/scripts/build.py" --setup; }
+if chk_node >/dev/null 2>&1; then step "remotion (/reels-make)" chk_remotion ins_remotion; else res "remotion (/reels-make)" "SKIPPED (no node)"; fi
+
 # 7-0. Working folders the scripts write into (a fresh copy has none: 2026-12-07 other PC ".typing missing").
 MISS=0
-for d in docs/20.working/21.scraped docs/20.working/22.state/.typing docs/20.working/23.drafts docs/30.output/31.posts docs/30.output/32.reviews docs/30.output/33.reports docs/10.input; do
+for d in docs/20.working/21.scraped docs/20.working/22.state/.typing docs/20.working/23.drafts docs/30.output/31.posts docs/30.output/32.reviews docs/30.output/33.reports docs/30.output/35.reels docs/10.input; do
   if [ ! -d "$ROOT/$d" ]; then MISS=$((MISS+1)); [ "$CHECK_ONLY" = 0 ] && mkdir -p "$ROOT/$d"; fi
 done
 if [ "$MISS" = 0 ]; then res "working folders" "OK"; elif [ "$CHECK_ONLY" = 0 ]; then res "working folders" "INSTALLED" "$MISS created"; else res "working folders" "MISSING" "$MISS"; fi

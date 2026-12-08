@@ -41,6 +41,12 @@ def _call(j, op, **a):
     return json.loads(urllib.request.urlopen(r, timeout=90).read())
 
 
+def _same(a, b):
+    """Mac 은 한글 경로를 NFD 로 주기도 해서 NFC 로 맞춰 비교 (2026-12-08 「내 드라이브」 경로에서 NOT_RUNNING)."""
+    import unicodedata
+    return unicodedata.normalize("NFC", str(a)) == unicodedata.normalize("NFC", str(b))
+
+
 class Browser:
     """확장에 연결. 실패하면 QBError."""
 
@@ -50,7 +56,7 @@ class Browser:
         for p in sorted(d.glob("*.json"), key=lambda f: -f.stat().st_mtime) if d.exists() else []:
             try:
                 j = json.loads(p.read_text(encoding="utf8"))
-                mine = j["dev"] if dev else (not j["dev"] and j.get("folder") and pathlib.Path(j["folder"]).resolve() == ROOT)
+                mine = j["dev"] if dev else (not j["dev"] and j.get("folder") and _same(pathlib.Path(j["folder"]).resolve(), ROOT))
                 if mine and _call(j, "ping")["ok"]:
                     self.j = j
                     break

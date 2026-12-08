@@ -41,4 +41,6 @@
 ## 3. 확인 기록 (Mac에서 돌려 본 것)
 | 날짜 | 기능 | 결과 | 메모 |
 |---|---|---|---|
-| (아직 없음 — 첫 Mac 수업 때 채움) | | | |
+| 2026-12-08 | /setup-env 전체 | ✅ | FAILED 0. 손쉬운 사용 켜고 Reload Window 한 번 필요 |
+| 2026-12-08 | API 키 확인 (keys.py check) | ✅ 4/4 | 시스템 `python3` 로 돌리면 requests 없음 → `py -3` 또는 `~/.venvs/naverblog/bin/python` 로 |
+| 2026-12-08 | 조용한 브라우저 ping | ✅ (고친 뒤) | 「내 드라이브」 한글 경로가 NFD 라 qb.py 가 다른 폴더로 봄 → NFC 로 맞춰 비교하게 고침 |

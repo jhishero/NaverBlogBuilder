@@ -2,6 +2,8 @@
 
   py -3 build.py <장면표.json>            영상 만들기
   py -3 build.py <장면표.json> --still N   N초 장면 한 장만 png 로 (빨리 보기)
+  py -3 build.py <장면표.json> --4k        2160×3840 (글자·사진이 또렷, 영상은 원본 화질 이상 안 됨 — 2026-12-08 작성자 「4k로 만들어줘」)
+  py -3 build.py <장면표.json> --script <대본.md>   대본(작성자가 고친 자막)을 장면표에 넣고 만든다 (2026-12-08 「글씨 대본을 주면 내가 수정」)
   py -3 build.py --setup                   작업 폴더·Remotion 설치만
   장면표에 "kind": "story" 면 장면마다 스토리 그림 한 장(png, 1080×1920) — 영상 없이
 
@@ -56,6 +58,8 @@ def setup():
     if (WORK / "src").exists():
         shutil.rmtree(WORK / "src")
     shutil.copytree(SRC / "src", WORK / "src")
+    if (SRC / "public" / "fonts").exists():   # 프로젝트에 넣은 글꼴 (마루부리 등)
+        shutil.copytree(SRC / "public" / "fonts", WORK / "public" / "fonts", dirs_exist_ok=True)
     (WORK / "package.json").write_text(new, encoding="utf8")
     if old != new or not (WORK / "node_modules" / ".bin").exists():
         exe = "npm.cmd" if os.name == "nt" else "npm"
@@ -91,7 +95,7 @@ def prep(spec):
             name = f"{i:02d}.mp4"
             dur = float(s.get("dur", 3)) * float(s.get("speed", 1)) + 0.5
             r = npx("remotion", "ffmpeg", "-v", "error", "-y", "-ss", str(s.get("from", 0)), "-i", str(src), "-t", str(dur),
-                    "-an", "-vf", "scale=1080:-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+                    "-an", "-vf", "scale='min(2160,iw)':-2", "-c:v", "libx264", "-preset", "slow", "-crf", "12", "-pix_fmt", "yuv420p",
                     str(pub / name), capture_output=True, text=True)
             if r.returncode:
                 sys.exit(f"CUT_FAIL {i}: {r.stderr[-400:]}")
@@ -103,6 +107,26 @@ def prep(spec):
     return {"fps": 30, "scenes": scenes, "brand": spec.get("brand", {}), "still": spec.get("kind") == "story"}
 
 
+def apply_script(spec, path):
+    """대본.md 의 「## N」 아래 글(> 설명 줄 빼고)을 N 번째 장면 text 로. 끝 카드 장면은 괄호 안내문이면 건너뜀."""
+    import re
+    parts = re.split(r"^## (\d+)\s*$", pathlib.Path(path).read_text(encoding="utf8"), flags=re.M)
+    for n, body in zip(parts[1::2], parts[2::2]):
+        i = int(n) - 1
+        if not 0 <= i < len(spec["scenes"]):
+            continue
+        # 장면 설명 줄(「> … · N초」)만 빼고, 편집기가 이어 붙인 「> 」는 떼어 자막으로 (12-08 작성자 대본에서 모든 줄에 > 가 붙어 옴)
+        lines = [l for l in body.strip("\n").splitlines() if not re.match(r"^>.*·\s*[\d.]+초\s*$", l)]
+        txt = "\n".join(re.sub(r"^>\s?", "", l) for l in lines).strip()
+        sc = spec["scenes"][i]
+        if "card" in sc:
+            if txt and not txt.startswith("("):
+                sc["card"]["line"] = txt
+            continue
+        sc["text"] = txt
+    return spec
+
+
 def main():
     a = sys.argv[1:]
     if a and a[0] == "--setup":
@@ -111,6 +135,9 @@ def main():
         sys.exit(__doc__)
     spec_path = pathlib.Path(a[0]).resolve()
     spec = json.loads(spec_path.read_text(encoding="utf8"))
+    if "--script" in a:
+        apply_script(spec, a[a.index("--script") + 1])
+        spec_path.write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding="utf8")
     setup()
     props = prep(spec)
     pf = WORK / "props.json"
@@ -134,7 +161,7 @@ def main():
         r = npx("remotion", "still", "src/index.jsx", "Reel", str(png), f"--props={pf}", f"--frame={int(sec * 30)}")
         sys.exit(r.returncode or print("STILL_OK", png))
     mp4 = od / f"{spec['name']}.mp4"
-    r = npx("remotion", "render", "src/index.jsx", "Reel", str(mp4), f"--props={pf}", "--codec=h264", "--concurrency=4")
+    r = npx("remotion", "render", "src/index.jsx", "Reel", str(mp4), f"--props={pf}", "--codec=h264", "--crf=14", "--concurrency=4", *(["--scale=2"] if "--4k" in a else []))
     if r.returncode:
         sys.exit("RENDER_FAIL")
     print("RENDER_OK", mp4, f"{mp4.stat().st_size / 1e6:.1f}MB", f"{sum(s.get('dur', 3) for s in spec['scenes']):.1f}s")

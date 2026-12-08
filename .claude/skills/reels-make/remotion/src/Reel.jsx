@@ -1,12 +1,30 @@
 import React from 'react';
-import { AbsoluteFill, Img, OffthreadVideo, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Img, OffthreadVideo, Sequence, continueRender, delayRender, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { loadFont as loadNoto } from '@remotion/google-fonts/NotoSansKR';
 import { loadFont as loadNanum } from '@remotion/google-fonts/NanumGothic';
 import { loadFont as loadPoppins } from '@remotion/google-fonts/Poppins';
+import { loadFont as loadGowun } from '@remotion/google-fonts/GowunBatang';
+import { loadFont as loadMyeongjo } from '@remotion/google-fonts/NanumMyeongjo';
 
 const noto = loadNoto('normal', { weights: ['500', '700', '900'] }).fontFamily;
 const nanum = loadNanum('normal', { weights: ['700', '800'] }).fontFamily;
 const poppins = loadPoppins('normal', { weights: ['600', '700'] }).fontFamily;
+
+// 마루부리 (네이버 나눔글꼴, OFL) — 프로젝트 remotion/public/fonts 에 넣은 것. 작성자 블로그 본문 글꼴과 같게 (2026-12-08)
+const maru = 'MaruBuri';
+if (typeof document !== 'undefined' && !window.__maru) {
+  window.__maru = true;
+  const h = delayRender('MaruBuri');
+  Promise.all([['Regular', 400], ['SemiBold', 600], ['Bold', 700]].map(([n, w]) => {
+    const ff = new FontFace(maru, `url(${staticFile(`fonts/MaruBuri-${n}.woff2`)}) format('woff2')`, { weight: String(w) });
+    return ff.load().then(f => document.fonts.add(f));
+  })).then(() => continueRender(h)).catch(() => continueRender(h));
+}
+// 명조 고르기 (12-08 「마루부리랑 비슷한 명조체」): maruburi(블로그 본문과 같음) · gowun(고운바탕) · myeongjo(나눔명조) — 고를 때만 받는다
+const LAZY = { gowun: () => loadGowun('normal', { weights: ['700'], ignoreTooManyRequestsWarning: true }).fontFamily,
+  myeongjo: () => loadMyeongjo('normal', { weights: ['800'], ignoreTooManyRequestsWarning: true }).fontFamily };
+const got = {};
+const FONTS = new Proxy({ noto, maruburi: maru, nanum }, { get: (t, k) => t[k] || (LAZY[k] ? (got[k] = got[k] || LAZY[k]()) : undefined) });
 
 // 릴스 화면에서 가려지는 곳(위 ~10%, 아래 ~20%, 오른쪽 단추 줄)을 피해 글자를 둔다
 // upper = 노하우드 릴스·스토리 자리 (화면 위 1/4 쯤, 2026-12-08 know_howood 최근 릴스 3개에서 잼)
@@ -16,7 +34,7 @@ const POS = { top: { top: 260 }, upper: { top: 430 }, center: { top: 820 }, bott
 //  box     = 흰 둥근 판 + 검정 글자 (인스타 글자 도구 「배경」 모양, 노하우드 10-27·10-28 릴스·스토리)
 //  outline = 흰 글자 + 검정 테두리, 판 없음 (노하우드 11-12 릴스, 캡컷 기본 자막 모양)
 //  plate   = 반투명 검정 판 + 흰 굵은 글자 + 밑줄 색 (처음 만든 모양)
-const look = (style, size, accent) => {
+const look = (style, size, accent, font) => {
   if (style === 'box') return {
     box: { background: 'rgba(255,255,255,0.97)', borderRadius: 22, padding: '16px 30px' },
     text: { fontFamily: noto, fontWeight: 500, fontSize: size || 50, lineHeight: 1.32, color: '#111' } };
@@ -24,20 +42,24 @@ const look = (style, size, accent) => {
     box: {},
     text: { fontFamily: nanum, fontWeight: 700, fontSize: size || 54, lineHeight: 1.3, color: 'white',
       WebkitTextStroke: '2.5px rgba(0,0,0,0.85)', paintOrder: 'stroke fill', textShadow: '0 2px 6px rgba(0,0,0,0.45)' } };
+  if (style === 'ink') return {   // 검정 글자 + 흰 테두리, 판 없음 (2026-12-08 작성자 「뒷배경 없애고, 검은글씨에 흰테두리로」)
+    box: {},
+    text: { fontFamily: FONTS[font] || noto, fontWeight: 700, fontSize: size || 66, lineHeight: 1.32, color: '#111',
+      WebkitTextStroke: '6px white', paintOrder: 'stroke fill', textShadow: '0 1px 6px rgba(0,0,0,0.2)' } };   // 테두리 6px = 보이는 두께 약 3px (12-08 「좀 더 얇게」)
   return {
     box: { background: 'rgba(0,0,0,0.55)', padding: '22px 34px', borderRadius: 18, boxShadow: accent ? `inset 0 -10px 0 ${accent}` : undefined },
     text: { fontFamily: noto, fontWeight: 900, fontSize: size || 76, lineHeight: 1.3, color: 'white' } };
 };
 
-const Caption = ({ text, pos = 'upper', size, style = 'box', accent, still }) => {
+const Caption = ({ text, pos = 'upper', size, style = 'box', accent, still, font }) => {
   const f = useCurrentFrame();
   const o = still ? 1 : interpolate(f, [0, 8], [0, 1], { extrapolateRight: 'clamp' });
   const y = still ? 0 : interpolate(f, [0, 8], [24, 0], { extrapolateRight: 'clamp' });
   if (!text) return null;
-  const L = look(style, size, accent);
+  const L = look(style, size, accent, font);
   return (
     <div style={{ position: 'absolute', left: 70, right: 130, ...(POS[pos] || POS.upper), opacity: o, transform: `translateY(${y}px)`, display: 'flex', justifyContent: 'center' }}>
-      <div style={{ ...L.box, ...L.text, textAlign: 'center', whiteSpace: 'pre-line' }}>{text}</div>
+      <div style={{ ...L.box, ...L.text, textAlign: 'center', whiteSpace: 'pre-line', wordBreak: 'keep-all' }}>{text}</div>
     </div>
   );
 };
@@ -87,8 +109,8 @@ export const Reel = ({ scenes = [], fps = 30, brand = {}, still = false }) => {
           <Sequence key={i} from={from} durationInFrames={len}>
             {s.file ? <Media s={s} still={still} /> : null}
             {s.card ? <EndCard card={s.card} still={still} /> : null}
-            <Caption text={s.text} pos={s.pos || (s.fit === 'contain' ? 'bottom' : 'upper')} size={s.size} style={st} accent={brand.accent} still={still} />
-            {s.sub ? <Caption text={s.sub} pos={s.pos === 'center' ? 'under' : 'center'} size={st === 'plate' ? 48 : 40} style={st} still={still} /> : null}
+            <Caption text={s.text} pos={s.pos || (s.fit === 'contain' ? 'bottom' : 'upper')} size={s.size} style={st} accent={brand.accent} still={still} font={s.font || brand.font} />
+            {s.sub ? <Caption text={s.sub} pos={s.pos === 'center' ? 'under' : 'center'} size={st === 'plate' ? 48 : 40} style={st} still={still} font={s.font || brand.font} /> : null}
           </Sequence>
         );
       })}

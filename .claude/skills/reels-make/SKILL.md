@@ -22,6 +22,8 @@ allowed-tools:
 - 손으로 다시: `py -3 .claude/skills/reels-make/scripts/build.py --setup` → Remotion 설치. 영상 자르기·장면 뽑기는 Remotion 안 ffmpeg(`npx remotion ffmpeg`) 를 쓴다(따로 설치 없음).
 
 ## 흐름
+> **노하우드 기본 (2026-12-08 작성자 「앞으로 이런식으로 릴스를 만들자」)**: 장면표 → ink·gowun 자막(판 없는 검정 + 얇은 흰 테두리, 고운바탕 66px) → 1080 렌더 → **대본.md 를 열어 주고 작성자가 자막을 고친다** → `--script` 로 다시 렌더. 4K 는 시킬 때만. 자세한 것은 페르소나 `instagram.reels.workflow`.
+
 1. **페르소나 먼저 끝까지 읽는다** (avoid·말투 — 「제가」 금지, 금지어 `config/ai_words.json` 「자리 잡」 등). **`instagram` 칸을 따른다** — 자막 모양·자리·훅 문장·끝 카드·스토리 글 모양을 작성자 계정에서 잰 것(2026-12-08 「다음에 스토리나 릴스 만들어 달라고 하면 비슷하게」 · 「릴스 글씨는 최근 올린 3개가 가장 중요해」). 참고 장면은 `docs/90.reference/99.private/인스타/`.
 2. 재료 보기: 사진은 모아 보기 한 장, 영상은 `npx remotion ffprobe` 로 길이 → 영상마다 4장면 뽑아 모아 보기 → 쓸 구간(초) 고르기. 긴 영상(수 분)은 중간 장면을 본다.
 3. 장면표(json) — 페르소나 `instagram.reels` 대로 (`caption_choice` 가 있으면 그것이 먼저 — 노하우드 = `brand: {caption: ink, font: gowun}`, 12-08 작성자가 고름). 노하우드 = `brand.caption: box`, 자막은 위 1/4(`upper`, 기본), 한 컷 한 문장 2~3줄, 첫 컷은 큰따옴표 훅, 1인칭 이야기, 자막 하나에 2~4초. 긴 영상 장면은 길게 써도 된다. 끝 = 끝 카드 장면 `{"dur": 3, "card": {"url": "<블로그 주소>"}}` (짧은 릴스는 빼도 됨)

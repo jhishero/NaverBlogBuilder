@@ -4,7 +4,7 @@
 const vscode = require('vscode');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
 
-const CORE = '0.9.1';
+const CORE = '0.9.2';   // 고치면 꼭 올린다 — 같은 번호면 설치본이 낡은 줄 모름 (2026-12-09 터미널 패널 사고)
 const SESSION = 'vscode-quiet-browser';
 const DIR = path.join(os.homedir(), '.vscode-quiet-browser');
 const sleep = ms => new Promise(r => setTimeout(r, ms));

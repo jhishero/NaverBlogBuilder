@@ -23,6 +23,7 @@
 | 네이버 임시저장 `/autopost` | 🔶 | 업로드 자체는 Selenium 이라 됨. **이미지용 디버그 크롬 띄우기(`launch_debug_chrome.ps1`)는 Windows 전용** → 터미널에서 직접: `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --remote-debugging-port=9222 --user-data-dir="$HOME/.config/naverblog/DebugProfile9222"` 띄우고 처음 한 번 Gemini 로그인 |
 | 네이버 전용 브라우저 `/naver-browser` · 조용한 브라우저 `/vscode-quiet-browser` · `/vscode-browser` | ❌ | 작업창 안 브라우저를 Windows UI Automation 으로 다룸 → **크롬에서 직접** 하세요(서이추·좋아요·글쓰기). 사이트 열기만 필요하면 `웹으로 열어줘` |
 | 내 블로그 통계 `/blogstat` | 🔶 | 통계 수집(로그인 세션)은 됨. 작업창 탭 스크롤·읽기(`wb_page.ps1` 등)를 쓰는 단계는 안 됨 → 그 단계는 건너뛰고 수집된 숫자로만 성적표 |
+| 캡컷 작업 넣기 (`/reels-make` 「캡컷으로」, `capcut.py`) | 🔶 | 작업 넣기·끄고 켜기는 Mac 경로(`~/Movies/CapCut/…`)도 넣어 두었지만 Windows 에서만 시험함. 창 찍기(`--snap`)는 Windows 전용 — Mac 에선 캡컷을 직접 열어 확인 |
 | 릴스 참고 `/reels-ref` | ❌ | 화면 캡처·캡션 읽기가 Windows 전용. Mac에선 인스타를 직접 보고 기준표만 손으로 채우세요 |
 | 썸네일 `/photocraft` · 예상도 `/sketch` | ❌ / 🔶 | PhotoCraft 는 Windows 프로그램. Mac 은 **포토샵·Figma·Canva 등으로 직접**. `/sketch` 캔버스(Excalidraw)는 VS Code 확장이라 그리기·읽기는 됨 |
 | 작업창 탐색기 `/vscode-explorer` | ✅ | 드라이브 대신 홈·`/Volumes` 를 보여 줌, 삭제는 휴지통(`~/.Trash`) |

@@ -1,6 +1,6 @@
 ---
 name: reels-make
-description: 인스타 릴스(세로 1080×1920 mp4)와 스토리(세로 그림 png)를 Remotion 으로 만든다. 페르소나 instagram 칸(작성자 계정에서 잰 자막·스토리 모양)을 따른다. 작업 사진·영상에서 장면을 골라 장면표(json)를 짜고, 쓸 구간만 잘라 자막·확대·끝 안내를 넣어 렌더. 음악은 인스타 앱에서. '/reels-make', '릴스 만들어', '릴스로 만들자', '스토리 만들어', '리모션으로' 요청 시 사용. (참고 릴스 모으기는 /reels-ref)
+description: 인스타 릴스(세로 1080×1920 mp4)와 스토리(세로 그림 png)를 Remotion 으로 만든다. 페르소나 instagram 칸(작성자 계정에서 잰 자막·스토리 모양)을 따른다. 작업 사진·영상에서 장면을 골라 장면표(json)를 짜고, 쓸 구간만 잘라 자막·확대·끝 안내를 넣어 렌더. 음악은 인스타 앱에서. 캡컷 PC 프로젝트 목록에 작업을 넣어 주기도 한다(capcut.py). '/reels-make', '릴스 만들어', '릴스로 만들자', '스토리 만들어', '리모션으로', '캡컷으로 만들자', '캡컷 작업' 요청 시 사용. (참고 릴스 모으기는 /reels-ref)
 model: opus
 allowed-tools:
   - Bash
@@ -14,6 +14,7 @@ allowed-tools:
 
 ## 저장 위치 (필수 준수)
 - 결과: `docs/30.output/35.reels/{YYYYMMDD}_{주제}/{YYYYMMDD}_{주제}.mp4` + `장면표.json` + 미리보기 png (git 제외)
+- 캡컷: 같은 결과 폴더에 `캡컷장면표.json`·`대본.md` · 캡컷 작업은 캡컷 폴더(Windows `%LOCALAPPDATA%/CapCut/User Data/Projects/com.lveditor.draft/{draft}`)
 - Remotion 원본: `.claude/skills/reels-make/remotion/` (git) · 설치·렌더 작업 폴더: `~/.cache/naverblog-reels` (구글 드라이브 밖 — node_modules 수만 개를 동기화하지 않게)
 - 받은 사진·영상 원본은 읽기만 한다.
 
@@ -54,6 +55,18 @@ allowed-tools:
   - 얼굴 찾기 = OpenCV YuNet (`scripts/models/` 프로젝트 안). 영상은 기준 0.3 + 화면 폭 20% 넘는 것 버림 + 0.5초 동안 가린 자리 유지(마스크 얼굴 놓침 대비).
   - 끝나면 영상은 8장면을 뽑아 빠진 얼굴이 없는지 본다. 화면 끝에 반쯤 걸린 얼굴은 놓칠 수 있다.
 - 작성자가 모자이크를 허락하면 얼굴 장면도 쓴다 (따로 묻지 않음).
+
+## 캡컷으로 만들기 (2026-12-09 작성자 「캡컷도 할 수 있어?」 → 「캡컷으로 만들자」 → 「스킬에 넣어줘」)
+Remotion 처럼 mp4 를 끝까지 만들지 않고, **캡컷 PC 프로젝트 목록에 작업을 넣어 준다** — 작성자가 열어 음악·효과를 더하고 내보낸다.
+- 「캡컷으로」 「캡컷 작업으로」라고 하면 이 길. 그냥 「릴스」면 Remotion.
+- 캡컷 작업 파일(`draft_content.json`)은 잠겨 있지 않은 JSON → **작성자가 캡컷에서 직접 만든 최근 작업을 틀로** 복사해 컷·자막·소재만 바꾼다. 렌즈 줌(사진에만)·글꼴·자막 자리가 작성자 방식 그대로 남는다.
+- 명령: `py -3 .claude/skills/reels-make/scripts/capcut.py <결과폴더>/캡컷장면표.json` — 캡컷이 켜져 있으면 **알아서 끄고 → 넣고 → 다시 켠다** (편집 중이던 것은 캡컷이 스스로 저장). 목록 `--list` · 창 찍기 `--snap <png>`.
+- 캡컷 장면표 칸: `name`(결과 폴더) · `draft`·`title`(캡컷 폴더·목록 이름, 같은 draft 로 다시 하면 덮어씀) · `template`(틀, 없으면 자막 있는 최근 작업) · `caption`(`ink` 기본 = 페르소나 caption_choice · `white` · `template`) · `scenes[]`: `src` · `from` · `dur` · `text`(비우면 자막 없음) · `fx`(사진 효과, false 로 끔) · `scale`(없으면 꽉 채움) · `card`(끝 카드 → build.py 4K 로 렌더해 넣음).
+- **영상 위주** (작성자 「사진보다는 영상이 많으면 좋겠어」): 같은 장면에 영상이 있으면 영상을 쓰고, 영상이 없는 장면(오일·단체 사진 등)만 사진.
+- **끝 장면** = 학부모연수 도마 릴스 마지막 장면(도마 사진 위 WELCOME TO KNOW-HOWOOD) — `{"src": <그 사진>, "dur": 3.5, "card": {"url": "https://blog.naver.com/jhishero"}}`. **완성 릴스에서 잘라 쓰지 않는다** (두 번 압축돼 흐려짐 → 작성자 「화질이 많이 안좋네?」). 이미 만든 것: `35.reels/20261209_청년도마/소재/끝카드_노하우드.mp4`.
+- 얼굴은 위 「얼굴 모자이크」로 먼저 가린 파일을 `src` 로. 결과 폴더에 `대본.md`(컷 목록)·`root_meta_info_백업.json`.
+- 확인: 캡컷 목록에 떴는지 `--snap` 으로 보고, 작성자에게 열어 달라고 한다(대신 누르면 마우스를 뺏음). 열린 뒤 다시 찍어 타임라인 컷·자막 개수를 본다. 캡컷 미리보기는 흐리게 보일 수 있음 — 내보낼 때 1080p 이상.
+- Mac: 작업 폴더 `~/Movies/CapCut/User Data/Projects/com.lveditor.draft` (캡컷 판에 따라 다를 수 있음 — 처음 쓸 때 `--list` 로 확인). `--snap` 은 Windows 만.
 
 ## 하지 않는 것
 - 인스타그램 업로드 (작성자가 앱에서)

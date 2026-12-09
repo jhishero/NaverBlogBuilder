@@ -1,0 +1,136 @@
+import React from 'react';
+import { AbsoluteFill, Img, OffthreadVideo, Sequence, continueRender, delayRender, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+// 글꼴은 npm 으로 깐 @fontsource 파일을 쓴다 — 구글에서 조각 수백 개를 받다 글꼴마다 60초 제한에 걸려
+// Windows 에서 렌더가 멈췄음 (2026-12-09). 설치 폴더(~/.cache/naverblog-reels) 안에 있어 인터넷 없이 빠르다.
+import '@fontsource/noto-sans-kr/500.css';
+import '@fontsource/noto-sans-kr/700.css';
+import '@fontsource/noto-sans-kr/900.css';
+import '@fontsource/nanum-gothic/700.css';
+import '@fontsource/nanum-gothic/800.css';
+import '@fontsource/poppins/600.css';
+import '@fontsource/poppins/700.css';
+import '@fontsource/gowun-batang/700.css';
+import '@fontsource/nanum-myeongjo/800.css';
+
+const noto = 'Noto Sans KR';
+const nanum = 'Nanum Gothic';
+const poppins = 'Poppins';
+
+// 그 장면 글자가 실제로 쓰는 조각만 받아질 때까지 렌더를 기다린다
+const useFonts = (list) => {
+  const key = JSON.stringify(list);
+  React.useLayoutEffect(() => {
+    if (typeof document === 'undefined') return;
+    const h = delayRender('글꼴 ' + key.slice(0, 60));
+    Promise.all(list.filter(([, , t]) => t).map(([fam, w, t]) => document.fonts.load(`${w} 40px "${fam}"`, String(t))))
+      .then(() => document.fonts.ready).then(() => continueRender(h)).catch(() => continueRender(h));
+  }, [key]);
+};
+
+// 마루부리 (네이버 나눔글꼴, OFL) — 프로젝트 remotion/public/fonts 에 넣은 것. 작성자 블로그 본문 글꼴과 같게 (2026-12-08)
+const maru = 'MaruBuri';
+if (typeof document !== 'undefined' && !window.__maru) {
+  window.__maru = true;
+  const h = delayRender('MaruBuri');
+  Promise.all([['Regular', 400], ['SemiBold', 600], ['Bold', 700]].map(([n, w]) => {
+    const ff = new FontFace(maru, `url(${staticFile(`fonts/MaruBuri-${n}.woff2`)}) format('woff2')`, { weight: String(w) });
+    return ff.load().then(f => document.fonts.add(f));
+  })).then(() => continueRender(h)).catch(() => continueRender(h));
+}
+// 명조 고르기 (12-08 「마루부리랑 비슷한 명조체」): maruburi(블로그 본문과 같음) · gowun(고운바탕) · myeongjo(나눔명조)
+const FONTS = { noto, maruburi: maru, nanum, gowun: 'Gowun Batang', myeongjo: 'Nanum Myeongjo' };
+
+// 릴스 화면에서 가려지는 곳(위 ~10%, 아래 ~20%, 오른쪽 단추 줄)을 피해 글자를 둔다
+// upper = 노하우드 릴스·스토리 자리 (화면 위 1/4 쯤, 2026-12-08 know_howood 최근 릴스 3개에서 잼)
+const POS = { top: { top: 260 }, upper: { top: 430 }, center: { top: 820 }, bottom: { top: 1240 }, under: { top: 1010 } };
+
+// 자막 모양 (brand.caption 또는 장면마다 style)
+//  box     = 흰 둥근 판 + 검정 글자 (인스타 글자 도구 「배경」 모양, 노하우드 10-27·10-28 릴스·스토리)
+//  outline = 흰 글자 + 검정 테두리, 판 없음 (노하우드 11-12 릴스, 캡컷 기본 자막 모양)
+//  plate   = 반투명 검정 판 + 흰 굵은 글자 + 밑줄 색 (처음 만든 모양)
+const look = (style, size, accent, font) => {
+  if (style === 'box') return {
+    box: { background: 'rgba(255,255,255,0.97)', borderRadius: 22, padding: '16px 30px' },
+    text: { fontFamily: noto, fontWeight: 500, fontSize: size || 50, lineHeight: 1.32, color: '#111' } };
+  if (style === 'outline') return {
+    box: {},
+    text: { fontFamily: nanum, fontWeight: 700, fontSize: size || 54, lineHeight: 1.3, color: 'white',
+      WebkitTextStroke: '2.5px rgba(0,0,0,0.85)', paintOrder: 'stroke fill', textShadow: '0 2px 6px rgba(0,0,0,0.45)' } };
+  if (style === 'ink') return {   // 검정 글자 + 흰 테두리, 판 없음 (2026-12-08 작성자 「뒷배경 없애고, 검은글씨에 흰테두리로」)
+    box: {},
+    text: { fontFamily: FONTS[font] || noto, fontWeight: 700, fontSize: size || 66, lineHeight: 1.32, color: '#111',
+      WebkitTextStroke: '6px white', paintOrder: 'stroke fill', textShadow: '0 1px 6px rgba(0,0,0,0.2)' } };   // 테두리 6px = 보이는 두께 약 3px (12-08 「좀 더 얇게」)
+  return {
+    box: { background: 'rgba(0,0,0,0.55)', padding: '22px 34px', borderRadius: 18, boxShadow: accent ? `inset 0 -10px 0 ${accent}` : undefined },
+    text: { fontFamily: noto, fontWeight: 900, fontSize: size || 76, lineHeight: 1.3, color: 'white' } };
+};
+
+const Caption = ({ text, pos = 'upper', size, style = 'box', accent, still, font }) => {
+  const f = useCurrentFrame();
+  const o = still ? 1 : interpolate(f, [0, 8], [0, 1], { extrapolateRight: 'clamp' });
+  const y = still ? 0 : interpolate(f, [0, 8], [24, 0], { extrapolateRight: 'clamp' });
+  const L = look(style, size, accent, font);
+  useFonts([[L.text.fontFamily, L.text.fontWeight, text]]);
+  if (!text) return null;
+  return (
+    <div style={{ position: 'absolute', left: 70, right: 130, ...(POS[pos] || POS.upper), opacity: o, transform: `translateY(${y}px)`, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ ...L.box, ...L.text, textAlign: 'center', whiteSpace: 'pre-line', wordBreak: 'keep-all' }}>{text}</div>
+    </div>
+  );
+};
+
+// 끝 카드 (노하우드 10-28 릴스 끝: 어두운 갈색 사진 위 WELCOME TO / KNOW-HOWOOD / 여기는 "노하우드" 입니다.)
+const EndCard = ({ card, still }) => {
+  const f = useCurrentFrame();
+  const o = still ? 1 : interpolate(f, [0, 10], [0, 1], { extrapolateRight: 'clamp' });
+  const gold = card.gold || '#f2c14e';
+  useFonts([[poppins, 700, (card.small || 'WELCOME TO') + (card.big || 'KNOW-HOWOOD')], [poppins, 600, card.url],
+    [noto, 500, (card.line || '여기는 “노하우드” 입니다.') + (card.sub || '노하우 중심, 목공 교육 공방에서 목공에 도전하세요')]]);
+  const hi = (t) => String(t || '').split(/(\[[^\]]+\])/).map((p, i) => p.startsWith('[') ? <span key={i} style={{ color: gold }}>{p.slice(1, -1)}</span> : p);
+  return (
+    <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', opacity: o, background: 'rgba(70,30,10,0.55)' }}>
+      <div style={{ textAlign: 'center', color: 'white', padding: '0 90px' }}>
+        <div style={{ fontFamily: poppins, fontWeight: 700, fontSize: 64, letterSpacing: 1 }}>{card.small || 'WELCOME TO'}</div>
+        <div style={{ fontFamily: poppins, fontWeight: 700, fontSize: 150, lineHeight: 1.05, marginTop: 20, whiteSpace: 'pre-line' }}>{card.big || 'KNOW -\nHOWOOD'}</div>
+        <div style={{ fontFamily: noto, fontWeight: 500, fontSize: 56, marginTop: 70 }}>{hi(card.line || '여기는 [“노하우드”] 입니다.')}</div>
+        <div style={{ fontFamily: noto, fontWeight: 500, fontSize: 40, marginTop: 50, lineHeight: 1.5, whiteSpace: 'pre-line' }}>{hi(card.sub || '노하우 중심,\n[목공 교육 공방]에서 목공에 도전하세요')}</div>
+        {card.url ? <div style={{ fontFamily: poppins, fontWeight: 600, fontSize: 34, marginTop: 120 }}>{card.url}</div> : null}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+const Media = ({ s, still }) => {
+  const f = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const fade = still ? 1 : interpolate(f, [0, 6], [0, 1], { extrapolateRight: 'clamp' });
+  // fit: cover(꽉 채움, 기본) · contain(스크린샷·문서 — 위아래 검정, 노하우드 11-12 릴스 견적서·문자 장면)
+  const fit = s.fit === 'contain' ? 'contain' : 'cover';
+  if (s.type === 'image') {
+    const z = still || fit === 'contain' ? 1 : interpolate(f, [0, durationInFrames], [1.0, 1.08]);   // 천천히 확대
+    return <Img src={staticFile(s.file)} style={{ width: '100%', height: '100%', objectFit: fit, transform: `scale(${z})`, opacity: fade }} />;
+  }
+  return <OffthreadVideo src={staticFile(s.file)} startFrom={Math.round((s.from || 0) * 30)} muted
+    playbackRate={s.speed || 1} style={{ width: '100%', height: '100%', objectFit: fit, opacity: fade }} />;
+};
+
+export const Reel = ({ scenes = [], fps = 30, brand = {}, still = false }) => {
+  let at = 0;
+  const base = brand.caption || 'box';
+  return (
+    <AbsoluteFill style={{ backgroundColor: 'black' }}>
+      {scenes.map((s, i) => {
+        const len = Math.round((s.dur || 3) * fps), from = at; at += len;
+        const st = s.style || base;
+        return (
+          <Sequence key={i} from={from} durationInFrames={len}>
+            {s.file ? <Media s={s} still={still} /> : null}
+            {s.card ? <EndCard card={s.card} still={still} /> : null}
+            <Caption text={s.text} pos={s.pos || (s.fit === 'contain' ? 'bottom' : 'upper')} size={s.size} style={st} accent={brand.accent} still={still} font={s.font || brand.font} />
+            {s.sub ? <Caption text={s.sub} pos={s.pos === 'center' ? 'under' : 'center'} size={st === 'plate' ? 48 : 40} style={st} still={still} font={s.font || brand.font} /> : null}
+          </Sequence>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};

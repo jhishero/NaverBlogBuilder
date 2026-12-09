@@ -94,7 +94,8 @@ class Browser:
 
 def _ps(name):
     r = subprocess.run(["powershell", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", str(TAB / name), "-Folder", ROOT.name],
-                       stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf8", errors="replace", timeout=60)
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf8", errors="replace", timeout=60,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))  # 창 안 띄움 (Mac 은 0)
     return (r.stdout or "").strip()
 
 

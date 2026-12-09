@@ -29,21 +29,34 @@ def detector(w, h):
     return cv2.FaceDetectorYN.create(str(m), "", (w, h), SCORE, 0.3, 5000)
 
 
-def find(det, img):
+def find(det, img, sizes=(1280,)):
+    """sizes: 긴 변을 몇 px 로 줄여 찾을지. 사진은 (1280, 2560, 원본) 여러 번 → 멀리 있는 작은 얼굴도 잡음
+    (2026-12-09 청년 도마 사진: 1280 하나로는 뒤쪽·단체 사진 작은 얼굴을 놓침)"""
     h, w = img.shape[:2]
-    # 큰 그림은 줄여서 찾고 좌표를 되돌린다
-    s = min(1.0, 1280 / max(w, h))
-    small = cv2.resize(img, (int(w * s), int(h * s))) if s < 1 else img
-    det.setInputSize((small.shape[1], small.shape[0]))
-    _, faces = det.detect(small)
     out = []
-    if faces is not None:
+    for size in sizes:
+        s = min(1.0, size / max(w, h))
+        small = cv2.resize(img, (int(w * s), int(h * s))) if s < 1 else img
+        det.setInputSize((small.shape[1], small.shape[0]))
+        _, faces = det.detect(small)
+        if faces is None:
+            continue
         for f in faces:
             x, y, fw, fh = (f[:4] / s).tolist()
             if fw > w * 0.2 or fh > h * 0.2:  # 너무 큰 것은 얼굴을 잘못 잡은 것 (기준을 낮추면 생김)
                 continue
+            if any(_iou((x, y, fw, fh), b) > 0.3 for b in out):
+                continue
             out.append((x, y, fw, fh))
     return out
+
+
+def _iou(a, b):
+    ax0, ay0, ax1, ay1 = a[0], a[1], a[0] + a[2], a[1] + a[3]
+    bx0, by0, bx1, by1 = b[0], b[1], b[0] + b[2], b[1] + b[3]
+    iw = max(0, min(ax1, bx1) - max(ax0, bx0)); ih = max(0, min(ay1, by1) - max(ay0, by0))
+    inter = iw * ih
+    return inter / (a[2] * a[3] + b[2] * b[3] - inter + 1e-6)
 
 
 def pixelate(img, boxes, blocks, pad=0.25):
@@ -54,7 +67,10 @@ def pixelate(img, boxes, blocks, pad=0.25):
         if x1 - x0 < 4 or y1 - y0 < 4:
             continue
         roi = img[y0:y1, x0:x1]
-        bw = max(2, blocks); bh = max(2, int(blocks * (y1 - y0) / (x1 - x0)))
+        # 칸 하나는 그림 폭의 1/220 보다 작지 않게 — 작은 얼굴에 약한 모자이크를 하면 거의 안 가려짐
+        minpx = max(6, w / 220)
+        bw = max(2, min(blocks, int((x1 - x0) / minpx)))
+        blocks_eff = bw; bh = max(2, int(blocks_eff * (y1 - y0) / (x1 - x0)))
         small = cv2.resize(roi, (bw, bh), interpolation=cv2.INTER_LINEAR)
         img[y0:y1, x0:x1] = cv2.resize(small, (x1 - x0, y1 - y0), interpolation=cv2.INTER_NEAREST)
     return img
@@ -73,10 +89,19 @@ def read_img(p):
     return img
 
 
-def do_photo(src, dst, blocks, show):
+def do_photo(src, dst, blocks, show, extra=(), only=False):
+    global SCORE
+    SCORE = min(SCORE, 0.45)
     img = read_img(src)
-    det = detector(img.shape[1], img.shape[0])
-    boxes = find(det, img)
+    h, w = img.shape[:2]
+    boxes = []
+    if not only:  # --only: 자동 찾기 없이 --box 자리만 (잘못 잡는 곳이 있을 때)
+        det = detector(w, h)
+        boxes = find(det, img, sizes=(1280, 2560, max(w, h)))
+    # --box x,y,w,h (그림에 대한 비율 0~1): 얼굴 찾기가 놓친 자리를 직접 가림
+    for b in extra:
+        bx, by, bw_, bh_ = [float(v) for v in b.split(",")]
+        boxes.append((bx * w, by * h, bw_ * w, bh_ * h))
     if show:
         for x, y, fw, fh in boxes:
             cv2.rectangle(img, (int(x), int(y)), (int(x + fw), int(y + fh)), (0, 0, 255), 6)
@@ -133,13 +158,15 @@ def main():
     ap.add_argument("--from", dest="start", type=float, default=0)
     ap.add_argument("--dur", type=float, default=0)
     ap.add_argument("--show", action="store_true")
+    ap.add_argument("--box", action="append", default=[], help="놓친 얼굴 자리 x,y,w,h (그림 비율 0~1), 여러 번")
+    ap.add_argument("--only", action="store_true", help="자동 찾기 끄고 --box 자리만")
     a = ap.parse_args()
     a.src = str(Path(a.src).resolve()); a.dst = str(Path(a.dst).resolve())  # ffmpeg 는 작업 폴더에서 돈다
     Path(a.dst).parent.mkdir(parents=True, exist_ok=True)
     if Path(a.src).suffix.lower() in (".mp4", ".mov", ".m4v"):
         do_video(a.src, a.dst, BLOCKS[a.strength], a.start, a.dur)
     else:
-        do_photo(a.src, a.dst, BLOCKS[a.strength], a.show)
+        do_photo(a.src, a.dst, BLOCKS[a.strength], a.show, a.box, a.only)
 
 
 if __name__ == "__main__":

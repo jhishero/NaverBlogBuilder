@@ -50,6 +50,9 @@ const PAGE = {
     const e = L[a.index || 0]; if (!e) return { why: 'index-out-of-range', count: L.length };
     let r = e.getBoundingClientRect();
     if (r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth) { e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); r = e.getBoundingClientRect(); }
+    const hit = (t, el) => t && (t === el || el.contains(t));
+    // 스크롤 상자 안에 숨은 것(네이버 발행 창 태그 칸, 2026-12-09) — 상자 안 스크롤만 맞춤 (block nearest = 보이면 안 움직임)
+    if (!hit(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), e)) { e.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); r = e.getBoundingClientRect(); }
     const x = r.left + r.width / 2, y = r.top + r.height / 2, top = document.elementFromPoint(x, y);
     if (!top || !(top === e || e.contains(top) || top.contains(e) && getComputedStyle(e).pointerEvents === 'none')) return { why: 'covered', by: top && top.tagName + '.' + String(top.className).slice(0, 60) };
     window.__qbTarget = e; window.__qbTrusted = null; addEventListener('click', v => { window.__qbTrusted = v.isTrusted; }, { capture: true, once: true });

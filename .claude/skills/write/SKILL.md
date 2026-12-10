@@ -382,6 +382,7 @@ AskUserQuestion으로 질문:
 
 `/write`는 **VS Code 작업창 안 네이버 블로그 글쓰기 탭에 제목·본문·태그를 쳐 넣고 「저장」(임시저장)을 누르는 데까지** 간다. 발행은 사용자가 직접.
 > 🔴 **한 흐름으로 끝까지, 끝나고 한 번 보고** (2026-12-09 작성자 「블로그 글쓸때도 서식까지 한번에 적용하고 알려줘」): 본문 넣기 → 사진 → 소제목 인용구(`naver.py quote "소제목"`, 페르소나 `editor_style.subheading`) → 서식·강조(`naver.py format --emph "문단앞부분=>낱말" …`, 핵심 10곳 안팎) → 끝 배너(`naver.py banner`, 페르소나 `closing_banner`) → 대표사진 확인 → 태그 → 임시저장 → `post_cleanup.py --apply` 를 **중간에 묻지 않고** 이어서 한다. 맺음말은 페르소나 `closing_block` 그대로. 보고에는 강조 낱말 목록·빠진 것·저장 개수를 적는다. (12-09 청년도마 글에서 서식·배너를 빠뜨려 다시 함)
+> 🔴 **플래너도 같이** (2026-12-10 작성자 「알아서 잘하자」): 임시저장하면 `planner.py post "<글 이름>" 임시저장 --p <페르소나>`. 작성자가 「예약했어」면 `post … 예약 --day MM-DD` + `plan`, 「올렸어·발행했어」면 `naver.py latest <블로그ID>` 로 어느 글인지 확인해 `post … 발행 --day MM-DD` + 그날 「○요일 글 1편」 할 일 `set … ✓`, md frontmatter(`scheduled`·`published`)도 같이 적는다. 묻지 않는다.
 
 작업창 내장 브라우저가 네이버 로그인을 기억하므로 **로그인 처리 없음** (예전 `/autopost` Selenium 로그인 방식은 쓰지 않는다).
 스크립트: `$W = .claude/skills/write/scripts`, `$T = .claude/skills/vscode-tab/scripts`, `$B = .claude/skills/vscode-browser/scripts` (둘 다 프로젝트 안, git 추적), 창 캡처 = 스크래치패드 `snap.png`.

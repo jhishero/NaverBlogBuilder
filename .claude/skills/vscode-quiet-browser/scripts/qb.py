@@ -123,7 +123,7 @@ def restore(wait=0):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest="cmd", required=True)
-    P = {c: sp.add_parser(c) for c in "ping tabs reload info back close open text query click image type select key scroll wait shot restore".split()}
+    P = {c: sp.add_parser(c) for c in "ping tabs reload info back close open text query click image type select key scroll wait shot restore detach".split()}
     P["open"].add_argument("url"); P["open"].add_argument("--keep", action="store_true"); P["open"].add_argument("--guard", action="store_true")
     for c in ("open", "close"):
         P[c].add_argument("--force", action="store_true")
@@ -149,6 +149,7 @@ def main():
     P["wait"].add_argument("--gone", action="store_true"); P["wait"].add_argument("--sec", type=int)
     P["shot"].add_argument("--out", required=True); P["shot"].add_argument("--full", action="store_true")
     P["restore"].add_argument("--wait", type=int, default=0)
+    P["detach"].add_argument("--label", help="탭 이름 일부 (없으면 --tab 의 페이지 제목)"); P["detach"].add_argument("--to", choices=["first", "window"], default="first")
     a = vars(ap.parse_args())
     cmd = a.pop("cmd")
     tab = a.pop("tab", None)

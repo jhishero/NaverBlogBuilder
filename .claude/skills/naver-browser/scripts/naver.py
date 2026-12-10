@@ -490,6 +490,11 @@ try:
             br.open(url, force=True)
             w = br.wait(sel=".se-documentTitle", sec=20)
         print("글쓰기 화면:", "이미 열려 있어 그대로 둠" if r.get("kept") else "새 탭으로 열음", w, br.info()["dialogs"])
+        # 왼쪽 첫 칸(탐색기·대화창·플래너 옆)으로 — Claude 대화창 옆 좁은 칸이면 단추가 잘림 (2026-12-10 작성자 「거기 옆으로 띄워줘」)
+        try:
+            print("자리:", br.do("detach", to="first"))
+        except Exception as e:
+            print("자리 옮기기 못 함:", e)
         pop = br.query(sel=".se-popup .se-popup-title, .se-popup-content")["items"]
         if pop:   # 「작성 중인 글이 있습니다 … 이어서 작성하시겠습니까?」 — 고르는 것은 사용자
             print("ASK 네이버가 묻는 중:", " / ".join(x["name"] for x in pop), "→ 확인(이어 쓰기) · 취소(새 글) 중 사용자에게 묻는다")

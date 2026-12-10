@@ -4,7 +4,7 @@
 const vscode = require('vscode');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
 
-const CORE = '0.9.2';   // 고치면 꼭 올린다 — 같은 번호면 설치본이 낡은 줄 모름 (2026-12-09 터미널 패널 사고)
+const CORE = '0.9.3';   // 고치면 꼭 올린다 — 같은 번호면 설치본이 낡은 줄 모름 (2026-12-09 터미널 패널 사고)
 const SESSION = 'vscode-quiet-browser';
 const DIR = path.join(os.homedir(), '.vscode-quiet-browser');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -240,6 +240,24 @@ const OPS = {
     const out = [];
     for (const [name, c] of [...S.tabs]) { conn = c; const i = await run('info').catch(() => null); if (i) out.push({ tab: name, title: i.title.slice(0, 60), href: i.href.split(/[?#]/)[0], last: name === S.last }); else S.tabs.delete(name); }
     return out;
+  },
+  // 탭을 새 VS Code 창으로 떼어 냄 — 키 입력 없이 명령으로 (2026-12-10 단축키 방식이 안 먹어 작성자 「이전에는 블로그 창이 왼쪽에 분리되어서 나왔는데」)
+  detach: async a => {
+    const label = a.label || (conn && (await run('info').catch(() => ({}))).title) || '';
+    for (const g of vscode.window.tabGroups.all) {
+      const i = g.tabs.findIndex(t => label && (t.label.includes(label) || label.includes(t.label)));
+      if (i < 0) continue;
+      const focus = ['workbench.action.focusFirstEditorGroup', 'workbench.action.focusSecondEditorGroup', 'workbench.action.focusThirdEditorGroup',
+        'workbench.action.focusFourthEditorGroup', 'workbench.action.focusFifthEditorGroup'][g.viewColumn - 1];
+      if (focus) await vscode.commands.executeCommand(focus);
+      await vscode.commands.executeCommand('workbench.action.openEditorAtIndex', i);
+      await sleep(300);
+      // to = first: 왼쪽 첫 칸(탐색기·대화창·플래너 탭 옆) (2026-12-10 「왼쪽에 탐색기랑 대화창이 있자나. 거기 옆으로 띄워줘」) · window: 새 창
+      const cmd = a.to === 'window' ? 'workbench.action.moveEditorToNewWindow' : 'workbench.action.moveEditorToFirstGroup';
+      if (!(a.to !== 'window' && g.viewColumn === 1)) await vscode.commands.executeCommand(cmd);
+      return { moved: g.tabs[i] ? g.tabs[i].label : label, from: g.viewColumn, to: a.to || 'first' };
+    }
+    return { detached: false, why: 'no tab', label, tabs: vscode.window.tabGroups.all.flatMap(g => g.tabs.map(t => t.label)) };
   },
   info: async () => ({ ...(await here()), dialogs: conn.dialogs, tab: conn.name }),
   text: async a => { await here(); return run('text', { sel: a.sel, max: a.max, from: a.from }); },

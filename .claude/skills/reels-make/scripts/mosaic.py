@@ -15,7 +15,10 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 MODEL = HERE / "models" / "face_detection_yunet_2023mar.onnx"
 WORK = Path.home() / ".cache" / "naverblog-reels"
-BLOCKS = {"weak": 14, "mid": 8, "strong": 5}  # 얼굴 폭을 몇 칸으로 나눌지 (클수록 약함)
+BLOCKS = {"light": 18, "weak": 14, "mid": 8, "strong": 5}  # 얼굴 폭을 몇 칸으로 나눌지 (클수록 약함)
+# light (2026-12-12 작성자 「앞으로 모자이크를 조금 약하게」): 작성자가 직접 고친 만안초 사진처럼 칸을 잘게, 얼굴에 딱 맞게(여백 작게)
+PAD = {"light": 0.15}      # 얼굴 둘레 여백 (없으면 0.25)
+MINDIV = {"light": 300}   # 칸 하나의 최소 크기 = 그림 폭 / 이 값 (없으면 220)
 
 
 SCORE = 0.55  # 영상은 마스크 쓴 얼굴을 놓치지 않게 0.4 (2026-12-09 초록 옷 마스크 얼굴을 놓침)
@@ -59,7 +62,7 @@ def _iou(a, b):
     return inter / (a[2] * a[3] + b[2] * b[3] - inter + 1e-6)
 
 
-def pixelate(img, boxes, blocks, pad=0.25):
+def pixelate(img, boxes, blocks, pad=0.25, mindiv=220):
     h, w = img.shape[:2]
     for x, y, fw, fh in boxes:
         x0 = int(max(0, x - fw * pad)); y0 = int(max(0, y - fh * pad))
@@ -68,7 +71,7 @@ def pixelate(img, boxes, blocks, pad=0.25):
             continue
         roi = img[y0:y1, x0:x1]
         # 칸 하나는 그림 폭의 1/220 보다 작지 않게 — 작은 얼굴에 약한 모자이크를 하면 거의 안 가려짐
-        minpx = max(6, w / 220)
+        minpx = max(4, w / mindiv)
         bw = max(2, min(blocks, int((x1 - x0) / minpx)))
         blocks_eff = bw; bh = max(2, int(blocks_eff * (y1 - y0) / (x1 - x0)))
         small = cv2.resize(roi, (bw, bh), interpolation=cv2.INTER_LINEAR)
@@ -89,7 +92,7 @@ def read_img(p):
     return img
 
 
-def do_photo(src, dst, blocks, show, extra=(), only=False):
+def do_photo(src, dst, blocks, show, extra=(), only=False, pad=0.25, mindiv=220):
     global SCORE
     SCORE = min(SCORE, 0.45)
     img = read_img(src)
@@ -106,7 +109,7 @@ def do_photo(src, dst, blocks, show, extra=(), only=False):
         for x, y, fw, fh in boxes:
             cv2.rectangle(img, (int(x), int(y)), (int(x + fw), int(y + fh)), (0, 0, 255), 6)
     else:
-        img = pixelate(img, boxes, blocks)
+        img = pixelate(img, boxes, blocks, pad, mindiv)
     ok, buf = cv2.imencode(Path(dst).suffix or ".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 95])
     buf.tofile(str(dst))
     print(f"PHOTO_OK faces={len(boxes)} {dst}")
@@ -166,7 +169,7 @@ def main():
     if Path(a.src).suffix.lower() in (".mp4", ".mov", ".m4v"):
         do_video(a.src, a.dst, BLOCKS[a.strength], a.start, a.dur)
     else:
-        do_photo(a.src, a.dst, BLOCKS[a.strength], a.show, a.box, a.only)
+        do_photo(a.src, a.dst, BLOCKS[a.strength], a.show, a.box, a.only, PAD.get(a.strength, 0.25), MINDIV.get(a.strength, 220))
 
 
 if __name__ == "__main__":

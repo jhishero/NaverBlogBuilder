@@ -11,6 +11,7 @@ import re
 import sys
 from datetime import datetime
 
+CTX = re.compile(r"<(ide_opened_file|ide_selection|system-reminder)>.*?</\1>\s*", re.S)
 STATE = os.path.join(os.path.expanduser("~"), ".claude", "chat-log", "full_reply_state.json")
 
 
@@ -75,7 +76,11 @@ def main():
                     start, prompt = i, "(다른 창 메시지) " + t.split("from-name=")[-1][:60]
                     break
                 continue
-            if t is not None and not t.lstrip().startswith("<"):
+            # 2026-12-14: VS Code 가 질문 앞에 붙이는 <ide_opened_file>·<ide_selection>·<system-reminder> 는 떼고 본다
+            # (안 떼면 「<」로 시작해 질문을 건너뛰고 앞 턴 답까지 한 칸에 겹쳐 적었다 — 12-13 맥 기록)
+            if t is not None:
+                t = CTX.sub("", t).strip()
+            if t and not t.startswith("<"):
                 start, prompt = i, t
                 break
             if t is not None and "<cross-session-message" in t:

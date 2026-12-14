@@ -146,7 +146,29 @@ class Handler(SimpleHTTPRequestHandler):
             return self.end_headers()
         if self.path == "/status":
             return self._send(200, json.dumps({"hub": bool(hub_headers()), "legacy": bool(legacy_headers())}))
+        if self.path.startswith("/img?"):
+            return self._img()
         return super().do_GET()
+
+    def _img(self):
+        """네이버 이미지(*.pstatic.net)를 Referer 없이 받아 전달한다.
+        VS Code 작업창 탭은 <meta referrer=no-referrer> 를 따르지 않고 127.0.0.1 을 Referer 로 붙여 403 이 났다 (2026-12-14 썸네일 빈 칸)."""
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        url = (q.get("u") or [""])[0]
+        p = urllib.parse.urlsplit(url)
+        host = (p.hostname or "").lower()
+        if p.scheme != "https" or not (host == "pstatic.net" or host.endswith(".pstatic.net")):
+            return self._send(403, '{"error":"image host not allowed"}')
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=15)
+            ctype, payload = r.headers.get("Content-Type", ""), r.read(MAX_BODY)
+        except urllib.error.HTTPError as e:
+            return self._send(e.code, '{"error":"image fetch failed"}')
+        except Exception:
+            return self._send(502, '{"error":"image fetch failed"}')
+        if not ctype.startswith("image/"):
+            return self._send(415, '{"error":"not an image"}')
+        self._send(200, payload, ctype)
 
     def do_POST(self):
         if not self._host_ok() or self.path != "/proxy":

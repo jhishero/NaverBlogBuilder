@@ -173,6 +173,14 @@ function showNotice(html, isError) {
 }
 
 // ── og:image 썸네일 (블로그·뉴스) ───────────────────────────────────
+// 네이버 이미지(*.pstatic.net)는 서버 /img 로 받는다 — VS Code 작업창 탭이 Referer 를 붙여 403 이 났음 (2026-12-14)
+function imgSrc(u) {
+  try {
+    const h = new URL(u).hostname;
+    if (h === "pstatic.net" || h.endsWith(".pstatic.net")) return "/img?u=" + encodeURIComponent(u);
+  } catch (_) { /* 그대로 */ }
+  return u;
+}
 const OG_MAX = 6;
 const ogQueue = [];
 let ogActive = 0;
@@ -212,7 +220,7 @@ function attachOgThumb(card, pageUrl) {
     img.className = "thumb";
     img.loading = "lazy";
     img.alt = "";
-    img.src = url;
+    img.src = imgSrc(url);
     img.onerror = () => img.remove();
     card.insertBefore(img, card.firstChild);
   });
@@ -278,7 +286,7 @@ function buildCard(item, typeMeta) {
   if (typeMeta.thumb && item[typeMeta.thumb]) {
     const img = document.createElement("img");
     img.className = "thumb"; img.loading = "lazy"; img.alt = "";
-    img.src = item[typeMeta.thumb];
+    img.src = imgSrc(item[typeMeta.thumb]);
     card.appendChild(img);
   } else if (typeMeta.ogThumb && item.link) {
     attachOgThumb(card, item.link);
@@ -378,7 +386,7 @@ function buildImageTile(item) {
   a.target = "_blank"; a.rel = "noopener";
   a.title = clean(item.title);
   const img = document.createElement("img");
-  img.loading = "lazy"; img.src = item.thumbnail; img.alt = clean(item.title);
+  img.loading = "lazy"; img.src = imgSrc(item.thumbnail); img.alt = clean(item.title);
   a.appendChild(img);
   return a;
 }
@@ -1601,7 +1609,7 @@ function renderBookmarks() {
       card.className = "card";
       if (b.thumb) {
         const img = document.createElement("img");
-        img.className = "thumb"; img.loading = "lazy"; img.alt = ""; img.src = b.thumb;
+        img.className = "thumb"; img.loading = "lazy"; img.alt = ""; img.src = imgSrc(b.thumb);
         img.onerror = () => img.remove();
         card.appendChild(img);
       }

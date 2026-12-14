@@ -61,7 +61,8 @@ def setup():
     shutil.copytree(SRC / "src", WORK / "src")
     if (SRC / "public" / "fonts").exists():   # 프로젝트에 넣은 글꼴 (마루부리 등)
         shutil.copytree(SRC / "public" / "fonts", WORK / "public" / "fonts", dirs_exist_ok=True)
-    (WORK / "package.json").write_text(new, encoding="utf8")
+    # 바이트 그대로 — write_text 는 Windows 에서 줄바꿈을 CRLF 로 바꿔, setup-env 의 해시 비교가 늘 FAILED 였다 (2026-12-14)
+    shutil.copyfile(SRC / "package.json", WORK / "package.json")
     if old != new or not (WORK / "node_modules" / ".bin").exists():
         exe = "npm.cmd" if os.name == "nt" else "npm"
         e = env()   # 방금 설치한 Node 는 이 창 PATH 에 없음 → 찾은 경로로 실행 (2026-12-09 Windows)

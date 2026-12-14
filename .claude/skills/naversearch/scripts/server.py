@@ -235,27 +235,68 @@ def open_in_vscode(url):
     subprocess.Popen([code, "--open-url", link], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+PORTS = range(8765, 8776)  # 8765 는 vscode-tab 루트 서버(플래너)가 먼저 차지하기도 한다 → 그다음 빈 포트
+
+
+def server_kind(port):
+    """"ns" = 이 naversearch 서버 · "other" = 다른 서버(예: vscode-tab 루트 서버) · None = 아무것도 없음.
+    포트가 떠 있다고 내 서버가 아니다 — /status 응답 내용(hub 값)으로 가린다 (2026-12-14 8765 를 플래너 서버가 쓰는데
+    「이미 실행 중」이라며 화면만 열어 Error response 탭이 뜬 일)."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/status", timeout=1.5) as r:
+            return "ns" if "hub" in json.loads(r.read().decode("utf-8", "replace") or "{}") else "other"
+    except urllib.error.HTTPError:
+        return "other"
+    except (ValueError, AttributeError, TypeError):
+        return "other"
+    except Exception:
+        return None
+
+
+def find_ns():
+    """떠 있는 naversearch 서버의 포트 (없으면 None)"""
+    return next((p for p in PORTS if server_kind(p) == "ns"), None)
+
+
 def main():
     ap = argparse.ArgumentParser(description="네이버 검색 로컬 HTML 서버")
-    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--port", type=int, help=f"정하지 않으면 {PORTS[0]}~{PORTS[-1]} 중 떠 있는 검색 서버를 쓰거나 빈 포트에 띄움")
     ap.add_argument("--open", action="store_true", help="외부 브라우저로 열기 (기본: VS Code Simple Browser)")
     ap.add_argument("--no-show", action="store_true", help="화면을 열지 않고 서버만")
     a = ap.parse_args()
-    url = f"http://127.0.0.1:{a.port}/search.html"
-    show = (lambda: webbrowser.open(url)) if a.open else (lambda: open_in_vscode(url))
-    try:
-        srv = Server(("127.0.0.1", a.port), Handler)
-    except OSError:
-        # 이미 서버가 떠 있으면 화면만 연다
-        print(f"서버가 이미 실행 중입니다 — 화면만 엽니다: {url}")
+
+    def show_at(port):
+        url = f"http://127.0.0.1:{port}/search.html"
         if not a.no_show:
-            show()
-        return
+            webbrowser.open(url) if a.open else open_in_vscode(url)
+        return url
+
+    if a.port:  # 포트를 정했으면 그 포트만
+        kind = server_kind(a.port)
+        if kind == "ns":
+            return print(f"서버가 이미 실행 중입니다 — 화면만 엽니다: {show_at(a.port)}")
+        if kind == "other":
+            sys.exit(f"{a.port} 은 다른 서버가 쓰고 있습니다 — --port 없이 실행하면 빈 포트를 찾아 띄웁니다.")
+        candidates = [a.port]
+    else:
+        p = find_ns()
+        if p:
+            return print(f"서버가 이미 실행 중입니다 — 화면만 엽니다: {show_at(p)}")
+        candidates = [p for p in PORTS if server_kind(p) is None]
+    srv = None
+    for port in candidates:
+        try:
+            srv = Server(("127.0.0.1", port), Handler)
+            break
+        except OSError:
+            continue
+    if not srv:
+        sys.exit(f"빈 포트가 없습니다 ({PORTS[0]}~{PORTS[-1]}).")
+    url = f"http://127.0.0.1:{port}/search.html"
     print(f"네이버 검색 화면: {url}")
     print("키:", "API HUB" if hub_headers() else ("개발자센터(레거시)" if legacy_headers() else "없음 — config/keyword_config.local.json 확인"))
     print("종료: Ctrl+C")
-    if not a.no_show:
-        threading.Timer(0.5, show).start()
+    threading.Timer(0.5, lambda: show_at(port)).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

@@ -40,9 +40,10 @@ allowed-tools:
 
 ## 장면표 칸
 `name` · `kind`(`story` 면 그림) · `brand.caption`(box·ink·outline·plate) · `brand.accent`(plate 밑줄 색) · `scenes[]`: `src`(절대경로, 끝 카드는 없어도 됨) · `from`(영상 시작 초) · `dur`(초) · `speed`(영상 빠르기, 기본 1) · `text` · `pos`(upper·top·center·bottom) · `style`(장면만 다른 모양) · `font`(maruburi·gowun·myeongjo·noto — `brand.font` 또는 장면마다) · `size`(글자 px — box 50 · ink 66 · outline 54 · plate 76) · `fit`(`contain` = 스크린샷·문서, 위아래 검정, 글은 아래) · `sub`(작은 글) · `card`(끝 카드: `url` · `line`·`sub` 에서 `[ ]` 안은 금색)
+- **샘플 4번 모양** (2026-12-14 작성자 「릴스 샘플 4번처럼」 — 「내 아이폰 화면 나만 보는 법」): `brand.caption: pop`(굵은 흰 글자 + 두꺼운 검정 테두리, `[ ]` 안은 노랑) + 장면 `pos: low`(화면 70% 높이) + `brand.title: {"text": "첫 줄\n[둘째 줄]", "scenes": 4, "size": 88}`(위에 고정 제목, 앞 N장면). 예: `35.reels/20261214_만안초진저맨_샘플4/장면표.json`
 
 ## 화면 규칙
-- 릴스 UI 에 가리는 곳 피함: 위 ~10%, 아래 ~20%, 오른쪽 단추 줄 → 자막 좌우 여백 70/130px, 위치 260·820·1240px
+- 릴스 UI 에 가리는 곳 피함: 위 ~10%, 아래 ~20%, 오른쪽 단추 줄 → 자막 좌우 여백 100/100px (가운데 — 2026-12-14 작성자 「중심이 아니라 약간 왼쪽」, 자막은 위쪽이라 오른쪽 단추 줄과 안 겹침), 위치 260·820·1240px
 - 자막 모양: `box` = 흰 둥근 판 + 검정 Noto Sans KR 500 (인스타 글자 도구 배경 모양) · `outline` = 흰 나눔고딕 + 검정 테두리 (캡컷 기본 자막 모양) · `ink` = 검정 Noto Sans KR 700 + 흰 테두리, 판 없음 (2026-12-08 작성자 「뒷배경 없애고, 검은글씨에 흰테두리로」 — 우리숲시계 릴스) · `plate` = 반투명 검정 판 + 흰 900 + 밑줄 accent
 - 끝 카드: 어두운 갈색 바탕 Poppins WELCOME TO / KNOW-HOWOOD + 「여기는 “노하우드” 입니다.」 (`src` 를 주면 그 사진 위에)
 - 사진은 천천히 확대(1.0→1.08), 컷 시작 0.2초 페이드

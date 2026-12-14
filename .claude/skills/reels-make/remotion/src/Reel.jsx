@@ -42,7 +42,12 @@ const FONTS = { noto, maruburi: maru, nanum, gowun: 'Gowun Batang', myeongjo: 'N
 
 // 릴스 화면에서 가려지는 곳(위 ~10%, 아래 ~20%, 오른쪽 단추 줄)을 피해 글자를 둔다
 // upper = 노하우드 릴스·스토리 자리 (화면 위 1/4 쯤, 2026-12-08 know_howood 최근 릴스 3개에서 잼)
-const POS = { top: { top: 260 }, upper: { top: 430 }, center: { top: 820 }, bottom: { top: 1240 }, under: { top: 1010 } };
+const POS = { top: { top: 260 }, upper: { top: 430 }, center: { top: 820 }, bottom: { top: 1240 }, under: { top: 1010 }, low: { top: 1330 } };
+// low = 아래 자막 자리 (릴스 샘플 4번 「내 아이폰 화면 나만 보는 법」 — 화면 70% 높이, 2026-12-14)
+
+// [ ] 안 낱말은 노란색 (pop·title)
+const YEL = '#ffe500';
+const hiY = (t, color = YEL) => String(t || '').split(/(\[[^\]]+\])/).map((p, i) => p.startsWith('[') ? <span key={i} style={{ color }}>{p.slice(1, -1)}</span> : p);
 
 // 자막 모양 (brand.caption 또는 장면마다 style)
 //  box     = 흰 둥근 판 + 검정 글자 (인스타 글자 도구 「배경」 모양, 노하우드 10-27·10-28 릴스·스토리)
@@ -60,6 +65,10 @@ const look = (style, size, accent, font) => {
     box: {},
     text: { fontFamily: FONTS[font] || noto, fontWeight: 700, fontSize: size || 66, lineHeight: 1.32, color: '#111',
       WebkitTextStroke: '6px white', paintOrder: 'stroke fill', textShadow: '0 1px 6px rgba(0,0,0,0.2)' } };   // 테두리 6px = 보이는 두께 약 3px (12-08 「좀 더 얇게」)
+  if (style === 'pop') return {   // 굵은 흰 글자 + 두꺼운 검정 테두리, [ ] 는 노랑 (릴스 샘플 4번, 2026-12-14 작성자 「릴스 샘플 4번처럼」)
+    box: {},
+    text: { fontFamily: noto, fontWeight: 900, fontSize: size || 62, lineHeight: 1.25, color: 'white',
+      WebkitTextStroke: '12px black', paintOrder: 'stroke fill', textShadow: '0 3px 8px rgba(0,0,0,0.35)' } };
   return {
     box: { background: 'rgba(0,0,0,0.55)', padding: '22px 34px', borderRadius: 18, boxShadow: accent ? `inset 0 -10px 0 ${accent}` : undefined },
     text: { fontFamily: noto, fontWeight: 900, fontSize: size || 76, lineHeight: 1.3, color: 'white' } };
@@ -70,11 +79,11 @@ const Caption = ({ text, pos = 'upper', size, style = 'box', accent, still, font
   const o = still ? 1 : interpolate(f, [0, 8], [0, 1], { extrapolateRight: 'clamp' });
   const y = still ? 0 : interpolate(f, [0, 8], [24, 0], { extrapolateRight: 'clamp' });
   const L = look(style, size, accent, font);
-  useFonts([[L.text.fontFamily, L.text.fontWeight, text]]);
+  useFonts([[L.text.fontFamily, L.text.fontWeight, String(text || '').replace(/[\[\]]/g, '')]]);
   if (!text) return null;
   return (
-    <div style={{ position: 'absolute', left: 70, right: 130, ...(POS[pos] || POS.upper), opacity: o, transform: `translateY(${y}px)`, display: 'flex', justifyContent: 'center' }}>
-      <div style={{ ...L.box, ...L.text, textAlign: 'center', whiteSpace: 'pre-line', wordBreak: 'keep-all' }}>{text}</div>
+    <div style={{ position: 'absolute', left: 100, right: 100, ...(POS[pos] || POS.upper), opacity: o, transform: `translateY(${y}px)`, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ ...L.box, ...L.text, textAlign: 'center', whiteSpace: 'pre-line', wordBreak: 'keep-all' }}>{style === 'pop' ? hiY(text) : text}</div>
     </div>
   );
 };
@@ -114,6 +123,19 @@ const Media = ({ s, still }) => {
     playbackRate={s.speed || 1} style={{ width: '100%', height: '100%', objectFit: fit, opacity: fade }} />;
 };
 
+// 고정 제목 (릴스 샘플 4번: 위에 두 줄 — 첫 줄 흰색, 둘째 줄 노랑, 두꺼운 검정 테두리, 장면이 바뀌어도 그대로)
+// brand.title = {"text": "첫 줄\n[둘째 줄]", "scenes": 9(앞에서 몇 장면까지, 없으면 끝 카드 빼고 전부), "size": 96, "top": 190}
+const Title = ({ t }) => {
+  useFonts([[noto, 900, String(t.text || '').replace(/[\[\]]/g, '')]]);
+  return (
+    <div style={{ position: 'absolute', left: 60, right: 60, top: t.top || 190, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ fontFamily: noto, fontWeight: 900, fontSize: t.size || 96, lineHeight: 1.12, color: 'white', textAlign: 'center',
+        whiteSpace: 'pre-line', wordBreak: 'keep-all', WebkitTextStroke: '16px black', paintOrder: 'stroke fill',
+        textShadow: '0 4px 10px rgba(0,0,0,0.35)', letterSpacing: -1 }}>{hiY(t.text)}</div>
+    </div>
+  );
+};
+
 export const Reel = ({ scenes = [], fps = 30, brand = {}, still = false }) => {
   let at = 0;
   const base = brand.caption || 'box';
@@ -131,6 +153,11 @@ export const Reel = ({ scenes = [], fps = 30, brand = {}, still = false }) => {
           </Sequence>
         );
       })}
+      {brand.title ? (() => {
+        const n = brand.title.scenes || scenes.filter(s => !s.card).length;
+        const len = scenes.slice(0, n).reduce((a, s) => a + Math.round((s.dur || 3) * fps), 0);
+        return <Sequence from={0} durationInFrames={Math.max(1, len)}><Title t={brand.title} /></Sequence>;
+      })() : null}
     </AbsoluteFill>
   );
 };

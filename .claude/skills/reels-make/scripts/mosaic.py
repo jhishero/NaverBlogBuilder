@@ -62,7 +62,33 @@ def _iou(a, b):
     return inter / (a[2] * a[3] + b[2] * b[3] - inter + 1e-6)
 
 
+STYLE = "pixel"  # pixel = 네모 칸 · blur = 뿌옇게 (2026-12-14 작성자 「네모난 모자이크 말고, 뿌연 모자이크로」)
+BLUR = {"light": 3.5, "weak": 3, "mid": 2.2, "strong": 1.6}  # 흐림 세기 = 가린 폭 / 이 값 (작을수록 더 뿌옇게)
+
+
+def blur_faces(img, boxes, blocks, pad=0.25):
+    """얼굴 자리를 둥근 모양으로 뿌옇게 — 가장자리는 부드럽게 섞는다."""
+    h, w = img.shape[:2]
+    div = next((v for k, v in BLUR.items() if BLOCKS[k] == blocks), 5)
+    for x, y, fw, fh in boxes:
+        x0 = int(max(0, x - fw * pad)); y0 = int(max(0, y - fh * pad))
+        x1 = int(min(w, x + fw * (1 + pad))); y1 = int(min(h, y + fh * (1 + pad)))
+        if x1 - x0 < 4 or y1 - y0 < 4:
+            continue
+        roi = img[y0:y1, x0:x1]
+        s = max(3.0, (x1 - x0) / div)
+        bl = cv2.GaussianBlur(roi, (0, 0), s)
+        bl = cv2.GaussianBlur(bl, (0, 0), s)  # 두 번 — 눈·입 윤곽까지 풀어지게
+        m = np.zeros(roi.shape[:2], np.float32)
+        cv2.ellipse(m, ((x1 - x0) // 2, (y1 - y0) // 2), ((x1 - x0) // 2, (y1 - y0) // 2), 0, 0, 360, 1.0, -1)
+        m = np.clip(cv2.GaussianBlur(m, (0, 0), max(2.0, (x1 - x0) / 20)) * 1.6, 0, 1)[..., None]  # 안쪽은 꽉, 가장자리만 부드럽게
+        img[y0:y1, x0:x1] = (bl * m + roi * (1 - m)).astype(np.uint8)
+    return img
+
+
 def pixelate(img, boxes, blocks, pad=0.25, mindiv=220):
+    if STYLE == "blur":
+        return blur_faces(img, boxes, blocks, pad)
     h, w = img.shape[:2]
     for x, y, fw, fh in boxes:
         x0 = int(max(0, x - fw * pad)); y0 = int(max(0, y - fh * pad))
@@ -163,7 +189,10 @@ def main():
     ap.add_argument("--show", action="store_true")
     ap.add_argument("--box", action="append", default=[], help="놓친 얼굴 자리 x,y,w,h (그림 비율 0~1), 여러 번")
     ap.add_argument("--only", action="store_true", help="자동 찾기 끄고 --box 자리만")
+    ap.add_argument("--style", default="pixel", choices=["pixel", "blur"], help="pixel = 네모 칸 · blur = 뿌옇게")
     a = ap.parse_args()
+    global STYLE
+    STYLE = a.style
     a.src = str(Path(a.src).resolve()); a.dst = str(Path(a.dst).resolve())  # ffmpeg 는 작업 폴더에서 돈다
     Path(a.dst).parent.mkdir(parents=True, exist_ok=True)
     if Path(a.src).suffix.lower() in (".mp4", ".mov", ".m4v"):

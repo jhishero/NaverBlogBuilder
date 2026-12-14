@@ -30,7 +30,7 @@ py -3 $S add 글쓰기 A1 "7화 장면표" "메모" --p 페르소나2 --day 12-0
 py -3 $S set "7화 장면표" ✓                    # ☐ ● ✓ → × ⓖ
 py -3 $S plan 2026-12-10 20:00 "6화 예약발행" --p 페르소나2
 py -3 $S note 아이디어|메모|돌아보기 "글"
-py -3 $S open                                  # 남은 일 (글자만 — 탭은 안 열림. 「플래너 열어」는 아래 「열기」)
+py -3 $S open                                  # 남은 일 (글자)
 py -3 $S view                                  # 자동 칸 다시 채우고 보기 만들기
 ```
 - 말로 시키면 명령으로: 「7화 초안 들어갔어」→ `post 7화 초안` · 「예약했어 수요일 8시」→ `post … 예약 --day MM-DD` + `plan` · 「발행했어」→ `post … 발행` (돌아보기 발행 수가 자동으로 오름).
@@ -45,7 +45,7 @@ py -3 $S view                                  # 자동 칸 다시 채우고 보
 - 🔁 돌아보기 — 발행 수 / 목표 · 예약 수 (잘된 것·고칠 것은 `note 돌아보기`)
 
 ## 열기
-`py -3 .claude/skills/vscode-tab/scripts/open_page.py docs/30.output/플래너/보기.html --out <스크래치 png>` → 캡처 확인 뒤 「열었습니다」. `planner.py open` 은 글자만 찍고 탭을 열지 않는다 (2026-12-14 이걸로 열었다고 했다가 「플레너 열리지 않았는데?」).
+`py -3 .claude/skills/vscode-tab/scripts/open_page.py docs/30.output/플래너/보기.html --out <스크래치 png>` → 캡처 확인 뒤 「열었습니다」.
 
 ## 웹에서 가져온 것 (2026-12-07, 방식만)
 - 글 파이프라인 단계 — Teamwork Blog Planner · Taskade Editorial Calendar · Trello 편집 캘린더

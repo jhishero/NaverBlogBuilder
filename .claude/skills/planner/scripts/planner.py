@@ -474,17 +474,24 @@ def carry_memo(c_memo):
     return memo, f"⟲{int(k.group(1)) + 1 if k else 1}"
 
 
+EARLY = "<!-- 미리 만든 주: 앞 주 남은 일은 이 주가 다가오면 넘겨 받음 -->"
+
+
 def cmd_new(P, d, quiet=False):
     folder(P).mkdir(parents=True, exist_ok=True)
     p = page(P, d)
-    if p.exists():
+    m = monday(d)
+    # 다음 주보다 먼 주(예: 3월 글감을 12월에 저장)는 넘김 없이 미리 만든다 — 지금 주의 남은 일이
+    # 몇 달 뒤로 빨려 가지 않게 (2026-12-14 51주 일이 모두 「→ 03-01」 로 넘어간 일)
+    far = m > monday(dt.date.today()) + dt.timedelta(7)
+    early = p.exists() and EARLY in read(p)
+    if p.exists() and (not early or far):
         if not quiet:
             print(f"[{P}] 있음: {p.name}")
         return
-    m = monday(d)
     prevs = sorted(x for x in folder(P).glob("????-W??.md") if x.stem < wkey(d))
     mt, mp, prev = [], [], None
-    if prevs:
+    if prevs and not far:
         to = m.strftime("%m-%d")
         prev = read(prevs[-1])
 
@@ -508,7 +515,14 @@ def cmd_new(P, d, quiet=False):
         new_old = rw_pipe(rw_tasks(prev, mark_t), mark_p)
         if mt or mp:
             save(prevs[-1], new_old)
+    if early:  # 미리 만든 주가 다가옴 — 그 안의 것은 두고 앞 주 남은 일만 더한다
+        text = rw_pipe(rw_tasks(read(p).replace(EARLY + "\n", ""), lambda r: r + mt), lambda r: r + mp)
+        save(p, set_auto(P, text))
+        print(f"[{P}] 미리 만든 주에 넘겨 옴: {p.name} · 일 {len(mt)} · 글 {len(mp)}")
+        return
     text = rw_pipe(rw_tasks(template(P, d, prev), lambda r: r + mt), lambda r: r + mp)
+    if far:
+        text = text.replace("\n## 🎯", "\n" + EARLY + "\n\n## 🎯", 1)
     keep = []
     for r in upcoming(P):
         rd = dt.date.fromisoformat(r[0])
@@ -527,7 +541,7 @@ def cmd_new(P, d, quiet=False):
 
 
 def ensure(P, d):
-    if not page(P, d).exists():
+    if not page(P, d).exists() or EARLY in read(page(P, d)):
         cmd_new(P, d, quiet=True)
     return page(P, d)
 

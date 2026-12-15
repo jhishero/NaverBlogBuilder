@@ -77,6 +77,12 @@ chk_pip() { "$VENV/bin/python" -c "import requests, bs4, playwright, selenium, w
 ins_pip() { uv pip install --python "$VENV/bin/python" -r "$REQ"; }
 step "pip packages" chk_pip ins_pip
 
+# 3-1. HTTPS certificates for the python3 that hooks/skills call (python.org installers ship without them
+#      -> CERTIFICATE_VERIFY_FAILED on naver.com, 2026-12-15). Fix = each "Install Certificates.command".
+chk_cert() { python3 -c "import urllib.request;urllib.request.urlopen('https://m.blog.naver.com',timeout=10)" 2>/dev/null && python3 --version; }
+ins_cert() { for c in /Applications/Python\ 3*/"Install Certificates.command"; do [ -f "$c" ] && sh "$c"; done; }
+step "python3 https certs" chk_cert ins_cert
+
 # 4. Playwright Chromium
 chk_pw() { ls -d "$HOME/Library/Caches/ms-playwright"/chromium* 2>/dev/null | head -1 | xargs -n1 basename; }
 ins_pw() { "$VENV/bin/python" -m playwright install chromium; }

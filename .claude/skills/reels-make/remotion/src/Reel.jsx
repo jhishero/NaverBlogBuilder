@@ -5,16 +5,20 @@ import { AbsoluteFill, Img, OffthreadVideo, Sequence, continueRender, delayRende
 import '@fontsource/noto-sans-kr/500.css';
 import '@fontsource/noto-sans-kr/700.css';
 import '@fontsource/noto-sans-kr/900.css';
+import '@fontsource/nanum-gothic/400.css';
+import '@fontsource/noto-sans-kr/400.css';
 import '@fontsource/nanum-gothic/700.css';
 import '@fontsource/nanum-gothic/800.css';
 import '@fontsource/poppins/600.css';
 import '@fontsource/poppins/700.css';
 import '@fontsource/gowun-batang/700.css';
+import '@fontsource/nanum-myeongjo/700.css';
 import '@fontsource/nanum-myeongjo/800.css';
 
 const noto = 'Noto Sans KR';
 const nanum = 'Nanum Gothic';
 const poppins = 'Poppins';
+const APPLE = 'Apple SD Gothic Neo';
 
 // 그 장면 글자가 실제로 쓰는 조각만 받아질 때까지 렌더를 기다린다
 const useFonts = (list) => {
@@ -27,6 +31,15 @@ const useFonts = (list) => {
   }, [key]);
 };
 
+// 서울한강체 (서울서체, 서울시) — 캡컷에서 쓰는 글꼴 (인스타 「퇴사 이야기」 릴스 자막). 재배포가 제한된 글꼴이라 프로젝트에 넣지 않고
+// 렌더 작업 폴더(public/fonts/SeoulHangangM.woff)에 build.py 가 눈누 CDN 에서 받아 둔다. 없으면 기본 글꼴로 바뀜.
+if (typeof document !== 'undefined' && !window.__hangang) {
+  window.__hangang = true;
+  const h = delayRender('SeoulHangang');
+  const ff = new FontFace('SeoulHangang', `url(${staticFile('fonts/SeoulHangangM.woff')}) format('woff')`, { weight: '100 900' });
+  ff.load().then(f => document.fonts.add(f)).then(() => continueRender(h)).catch(() => continueRender(h));
+}
+
 // 마루부리 (네이버 나눔글꼴, OFL) — 프로젝트 remotion/public/fonts 에 넣은 것. 작성자 블로그 본문 글꼴과 같게 (2026-12-08)
 const maru = 'MaruBuri';
 if (typeof document !== 'undefined' && !window.__maru) {
@@ -38,7 +51,7 @@ if (typeof document !== 'undefined' && !window.__maru) {
   })).then(() => continueRender(h)).catch(() => continueRender(h));
 }
 // 명조 고르기 (12-08 「마루부리랑 비슷한 명조체」): maruburi(블로그 본문과 같음) · gowun(고운바탕) · myeongjo(나눔명조)
-const FONTS = { noto, maruburi: maru, nanum, gowun: 'Gowun Batang', myeongjo: 'Nanum Myeongjo' };
+const FONTS = { hangang: 'SeoulHangang', noto, maruburi: maru, nanum, gowun: 'Gowun Batang', myeongjo: 'Nanum Myeongjo' };
 
 // 릴스 화면에서 가려지는 곳(위 ~10%, 아래 ~20%, 오른쪽 단추 줄)을 피해 글자를 둔다
 // upper = 노하우드 릴스·스토리 자리 (화면 위 1/4 쯤, 2026-12-08 know_howood 최근 릴스 3개에서 잼)
@@ -61,6 +74,10 @@ const look = (style, size, accent, font) => {
     box: {},
     text: { fontFamily: nanum, fontWeight: 700, fontSize: size || 54, lineHeight: 1.3, color: 'white',
       WebkitTextStroke: '2.5px rgba(0,0,0,0.85)', paintOrder: 'stroke fill', textShadow: '0 2px 6px rgba(0,0,0,0.45)' } };
+  if (style === 'thin') return {   // 흰 글자 + 검정 테두리, Apple SD Gothic Neo (아이폰 기본 한글 글꼴) — 인스타 「퇴사 이야기」 릴스 자막과 글자꼴이 같음 (2026-12-15 작성자 「글씨체를 그거랑 똑같게 · 흰색글씨에 검정색 테두리」, 나눔고딕·노토산스는 「아예 다르다」). Mac 시스템 글꼴 — Windows 에는 없어 기본 글꼴로 바뀜
+    box: {},
+    text: { fontFamily: FONTS[font] || APPLE, fontWeight: font === 'hangang' ? 500 : (font ? 700 : 400), fontSize: size || 60, lineHeight: 1.3, color: 'white',
+      WebkitTextStroke: '12px black', paintOrder: 'stroke fill', textShadow: 'none' } };
   if (style === 'ink') return {   // 검정 글자 + 흰 테두리, 판 없음 (2026-12-08 작성자 「뒷배경 없애고, 검은글씨에 흰테두리로」)
     box: {},
     text: { fontFamily: FONTS[font] || noto, fontWeight: 700, fontSize: size || 66, lineHeight: 1.32, color: '#111',
@@ -126,11 +143,13 @@ const Media = ({ s, still }) => {
 // 고정 제목 (릴스 샘플 4번: 위에 두 줄 — 첫 줄 흰색, 둘째 줄 노랑, 두꺼운 검정 테두리, 장면이 바뀌어도 그대로)
 // brand.title = {"text": "첫 줄\n[둘째 줄]", "scenes": 9(앞에서 몇 장면까지, 없으면 끝 카드 빼고 전부), "size": 96, "top": 190}
 const Title = ({ t }) => {
-  useFonts([[noto, 900, String(t.text || '').replace(/[\[\]]/g, '')]]);
+  const apple = t.font === 'apple';
+  const fam = apple ? APPLE : (FONTS[t.font] || noto), wt = t.font === 'hangang' ? 500 : (apple ? 700 : (FONTS[t.font] ? 700 : 900));
+  useFonts([[fam, wt, String(t.text || '').replace(/[\[\]]/g, '')]]);
   return (
     <div style={{ position: 'absolute', left: 60, right: 60, top: t.top || 190, display: 'flex', justifyContent: 'center' }}>
-      <div style={{ fontFamily: noto, fontWeight: 900, fontSize: t.size || 96, lineHeight: 1.12, color: 'white', textAlign: 'center',
-        whiteSpace: 'pre-line', wordBreak: 'keep-all', WebkitTextStroke: '16px black', paintOrder: 'stroke fill',
+      <div style={{ fontFamily: fam, fontWeight: wt, fontSize: t.size || 96, lineHeight: 1.12, color: 'white', textAlign: 'center',
+        whiteSpace: 'pre-line', wordBreak: 'keep-all', WebkitTextStroke: (apple || FONTS[t.font]) ? '12px black' : '16px black', paintOrder: 'stroke fill',
         textShadow: '0 4px 10px rgba(0,0,0,0.35)', letterSpacing: -1 }}>{hiY(t.text)}</div>
     </div>
   );

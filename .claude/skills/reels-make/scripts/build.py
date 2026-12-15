@@ -59,6 +59,14 @@ def setup():
     if (WORK / "src").exists():
         shutil.rmtree(WORK / "src")
     shutil.copytree(SRC / "src", WORK / "src")
+    hg = WORK / "public" / "fonts" / "SeoulHangangM.woff"   # 서울한강체: 재배포 제한 글꼴이라 프로젝트에 두지 않고 눈누 CDN 에서 받아 작업 폴더에만 둔다
+    if not hg.exists() or hg.stat().st_size < 100000:
+        try:
+            import urllib.request
+            hg.parent.mkdir(parents=True, exist_ok=True)
+            urllib.request.urlretrieve("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/SeoulHangangM.woff", hg)
+        except Exception as e:
+            print("서울한강체 못 받음(기본 글꼴로 대신):", e)
     if (SRC / "public" / "fonts").exists():   # 프로젝트에 넣은 글꼴 (마루부리 등)
         shutil.copytree(SRC / "public" / "fonts", WORK / "public" / "fonts", dirs_exist_ok=True)
     # 바이트 그대로 — write_text 는 Windows 에서 줄바꿈을 CRLF 로 바꿔, setup-env 의 해시 비교가 늘 FAILED 였다 (2026-12-14)

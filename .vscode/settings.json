@@ -1,0 +1,5 @@
+{
+  "files.readonlyInclude": {
+    "**/docs/30.output/대화창.md": true
+  }
+}

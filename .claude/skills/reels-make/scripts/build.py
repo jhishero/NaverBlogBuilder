@@ -90,8 +90,15 @@ def other_pc(p):
                     return c
     elif len(s) > 2 and s[1] == ":":                           # Windows → Mac
         tail = s[3:]
-        for c in (pathlib.Path.home() / "Library" / "CloudStorage").glob(f"*/다른 컴퓨터/*/{tail}"):
-            return c
+        if tail.startswith("내 드라이브/"):   # Windows 「G:/내 드라이브/…」 = Mac 「GoogleDrive-…/내 드라이브/…」
+            for drive in (pathlib.Path.home() / "Library" / "CloudStorage").glob("GoogleDrive-*"):
+                if (drive / tail).exists():
+                    return drive / tail
+        # glob 패턴은 한글 NFC/NFD 가 다르면 못 찾는다(Python 3.12, 2026-12-15 렌더가 NO_FILE) → 폴더를 열어 exists() 로 확인
+        for drive in (pathlib.Path.home() / "Library" / "CloudStorage").glob("GoogleDrive-*"):
+            for pc in (drive / "다른 컴퓨터").glob("*"):
+                if (pc / tail).exists():
+                    return pc / tail
     return src
 
 

@@ -116,6 +116,29 @@ def main():
     open(log, "w", encoding="utf-8").write(body[:pos] + block + body[pos:])
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     json.dump({"last": last_id}, open(STATE, "w", encoding="utf-8"))
+    autopush(log)
+
+
+def autopush(log):
+    """2026-12-15 작성자 「응 자동으로 커밋하고 push하게 해줘」: 적은 뒤 대화창.md 만 커밋·push.
+    켜는 표시 파일(docs/20.working/22.state/.chat_autopush)이 있을 때만 — 넘겨받은 사람·공개판은 꺼져 있다.
+    뒤에서 돌리고 기다리지 않는다(훅 15초 제한). 다른 파일은 커밋하지 않는다(경로 지정 커밋)."""
+    import subprocess
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(log))))
+    if not os.path.exists(os.path.join(root, "docs", "20.working", "22.state", ".chat_autopush")):
+        return
+    rel = os.path.relpath(log, root).replace("\\", "/")
+    msg = "대화창 기록 (자동)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    out = os.path.join(os.path.dirname(STATE), "autopush.log")
+    cmd = ["sh", "-c",
+           'git add -- "$1" && git commit -q -m "$2" -- "$1" && git push -q; echo "$(date) $?"',
+           "sh", rel, msg]
+    kw = {"cwd": root, "stdin": subprocess.DEVNULL, "stdout": open(out, "a"), "stderr": subprocess.STDOUT}
+    if os.name == "nt":
+        kw["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    else:
+        kw["start_new_session"] = True
+    subprocess.Popen(cmd, **kw)
 
 
 if __name__ == "__main__":

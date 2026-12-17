@@ -14,9 +14,10 @@ import urllib.request
 sys.dont_write_bytecode = True
 import qb  # noqa: E402
 
+# 12-17 제미나이가 바뀜: 입력칸 ql-editor → [data-test-id=prompt-input], 보내기 → send-button, 결과 이미지가 generated-image 밖 img[alt]
 SITES = {
-    "gemini": dict(url="https://gemini.google.com/app", box="div.ql-editor[contenteditable=true]", send=dict(text="메시지 보내기", exact=True),
-                   img="generated-image img, single-image img", grab=dict(text="원본 크기 이미지 다운로드", exact=True, match="googleusercontent.com"), busy="button.stop, button[aria-label*='중지']"),
+    "gemini": dict(url="https://gemini.google.com/app", box="[data-test-id=prompt-input], div.ql-editor[contenteditable=true]", send=dict(sel="[data-test-id=send-button], button[aria-label='메시지 보내기']"),
+                   img="generated-image img, single-image img, img[alt]:not([class^=gb_])", grab=dict(text="원본 크기 이미지 다운로드", exact=True, match="googleusercontent.com"), busy="button.stop, button[aria-label*='중지']"),
     "chatgpt": dict(url="https://chatgpt.com/", box="div.ProseMirror[contenteditable=true]", send=dict(sel="form button", text="Send"),
                     img="img[alt^='Generated image']", busy="form button[aria-label*='Stop'], button[data-testid='stop-button']"),
 }
@@ -28,9 +29,11 @@ def save(b, s, out):
         sys.exit("STOP 이미지가 없음")
     if "grab" in s:                      # 제미나이: 화면 이미지는 줄어 있으므로 다운로드 단추의 원본을 받는다 (저장 창 안 뜸)
         n = b.query(text=s["grab"]["text"], exact=True)["count"]
-        if not n:
-            sys.exit("STOP 원본 다운로드 단추가 없음")
-        d = b.grab(index=n - 1, **s["grab"])
+        if n:
+            d = b.grab(index=n - 1, **s["grab"])
+        else:                            # 12-17 단추가 안 보이면 화면 이미지(1248px 안팎)를 받는다
+            print("원본 다운로드 단추가 없어 화면 이미지를 받음", flush=True)
+            d = b.image(sel=s["img"], index=q["count"] - 1)
     else:                                # 챗GPT: 화면 이미지가 원본 (12-01 저장 창으로 받은 것과 같은 파일)
         d = b.image(sel=s["img"], index=q["count"] - 1)
     if d["result"] != "image":

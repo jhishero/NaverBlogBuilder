@@ -8,7 +8,7 @@ usage: python -X utf8 post_cleanup.py <글.md> [--apply]
 - 받은 소재(docs/10.input/images/)는 건드리지 않는다.
 - 기본은 미리보기, --apply 로 지운다. G: 드라이브는 구글 드라이브 휴지통으로 가서 30일 안에 되살릴 수 있다.
 """
-import argparse, os, re, sys
+import argparse, os, re, sys, unicodedata
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
 OUT = os.path.join(ROOT, "docs/30.output/31.posts/images")
@@ -18,7 +18,10 @@ ap.add_argument("md")
 ap.add_argument("--apply", action="store_true")
 a = ap.parse_args()
 
-text = open(a.md, encoding="utf-8").read()
+# Mac 은 한글 파일 이름이 자모로 풀려(NFD) 있을 수 있어 글의 이름(NFC)과 달라 보인다 → NFC 로 맞춰 견준다
+# (2026-12-20 글에 쓴 사진 8장을 「안 쓴 사진」으로 보고 지운 사고)
+nfc = lambda s: unicodedata.normalize("NFC", s)
+text = nfc(open(a.md, encoding="utf-8").read())
 body = text.split("## 본문", 1)[-1].split("\n## ", 1)[0]
 used = re.findall(r"\[\[IMG:([^\]]+)\]\]", body)
 if not used:
@@ -43,7 +46,8 @@ keep, delete = [], []
 for f in sorted(os.listdir(out)):
     p = os.path.join(out, f)
     if not os.path.isfile(p): continue
-    (keep if f in used or os.path.splitext(f)[0] in stems or f in text else delete).append(p)
+    n = nfc(f)
+    (keep if n in used or os.path.splitext(n)[0] in stems or n in text else delete).append(p)
 
 mb = lambda n: f"{n / 1048576:.1f}MB"
 print(f"작업 폴더: {job}  (본문 그림 {len(used)}개)")

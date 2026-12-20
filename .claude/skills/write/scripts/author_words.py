@@ -9,12 +9,13 @@
 import json
 import re
 import sys
+import unicodedata
 from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 DB = ROOT / "docs/20.working/21.scraped/author_words.json"
-LOGS = Path.home() / ".claude/projects" / re.sub(r"[^A-Za-z0-9]", "-", str(ROOT))
+LOGS = Path.home() / ".claude/projects" / re.sub(r"[^A-Za-z0-9]", "-", unicodedata.normalize("NFC", str(ROOT)))  # Mac 은 한글 경로가 NFD 라 폴더 이름이 어긋남 (2026-12-18)
 
 
 def load():

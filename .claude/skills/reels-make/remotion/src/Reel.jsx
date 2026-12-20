@@ -55,7 +55,7 @@ const FONTS = { hangang: 'SeoulHangang', noto, maruburi: maru, nanum, gowun: 'Go
 
 // 릴스 화면에서 가려지는 곳(위 ~10%, 아래 ~20%, 오른쪽 단추 줄)을 피해 글자를 둔다
 // upper = 노하우드 릴스·스토리 자리 (화면 위 1/4 쯤, 2026-12-08 know_howood 최근 릴스 3개에서 잼)
-const POS = { top: { top: 260 }, upper: { top: 430 }, center: { top: 820 }, bottom: { top: 1240 }, under: { top: 1010 }, low: { top: 1330 } };
+const POS = { top: { top: 260 }, upper: { top: 430 }, center: { top: 820 }, bottom: { top: 1240 }, under: { top: 1010 }, low: { top: 1330 }, title: { top: 300 } };
 // low = 아래 자막 자리 (릴스 샘플 4번 「내 아이폰 화면 나만 보는 법」 — 화면 70% 높이, 2026-12-14)
 
 // [ ] 안 낱말은 노란색 (pop·title)

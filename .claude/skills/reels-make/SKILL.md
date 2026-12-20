@@ -28,7 +28,7 @@ allowed-tools:
 > **노하우드 기본 — 서울한강체 (2026-12-15 작성자 「앞으로 릴스는 이런식으로 만들자」, 책 거치대 릴스 `35.reels/20261215_책거치대/장면표.json` 이 본보기)**: 위 12-08 기본(ink·gowun)보다 **이것이 먼저**다.
 > - 자막: `brand.caption: "thin"`(흰 글씨 + 검정 테두리, 판 없음) · `brand.font: "hangang"`(서울한강체 — 캡컷에서 쓰는 글꼴, 인스타 퇴사 릴스와 같게) · 장면 `pos: "low"` · `[ ]` 노랑 강조는 쓰지 않음(thin 은 괄호가 글자로 나오니 빼고 씀).
 > - 고정 제목: `brand.title: {text, scenes: 2, size: 84, top: 300, font: "hangang"}` — **앞 2장면에만** (뒤 장면엔 안 넣음).
-> - **자막 자리 (2026-12-20 작성자 「두 장면의 자막은 제목이 있으니 아래에 그대로 두고, 나머지는 위로」 → 「이거 저장하고」, 본보기 `35.reels/20261220_레드오크이름표/장면표.json`)**: 고정 제목이 있는 앞 2장면 = `pos: "low"`, 제목이 없는 나머지 장면 = `pos: "upper"`. 위 12-15 의 「장면 `pos: "low"`」보다 이것이 먼저다.
+> - **제목·자막 자리 (2026-12-20 작성자 「제목은 두 번째 장면에서 빼자」 「첫 장면에서도 대본을 빼자. 두 번째 장면부터 대본을 넣는 게 좋겠어」 → 「이거 저장하고」, 본보기 `35.reels/20261220_레드오크이름표/장면표.json`)**: 첫 장면 = 고정 제목만(`brand.title.scenes: 1`, `text` 없음, 2초), 대본은 두 번째 장면부터. 자막은 모두 위쪽 — 2·3번째 장면 `pos: "title"`(제목이 있던 자리), 그 뒤 `pos: "upper"`. 장면이 모자라면 사진·영상을 한 장면 더 넣는다. 위 12-15 의 「앞 2장면 제목」「`pos: "low"`」보다 이것이 먼저다.
 > - 재료: 블로그 글의 사진(`31.posts/images/`) + 영상은 구글 드라이브 백업에서 폴더 이름으로 찾음. **작업 영상은 실제로 자르는 모습**을 쓴다(허공에 자르는 장면 X, 빠르게 `speed` 2~3).
 > - 끝 카드: **완성 사진 한 장 위에**, 주소는 `https://blog.naver.com/jhishero` 까지만(글 번호 X).
 > - 첫 자막은 「전시회에 사용할」처럼 사실 그대로, 줄바꿈 `\n` 으로 한 단어만 남지 않게.
@@ -50,7 +50,7 @@ allowed-tools:
 6. 결과 영상에서 컷마다 한 장씩 뽑아 겹침·잘림·금지어를 확인한 뒤 `code -r <mp4>` 로 작업창에 열고 보고.
 
 ## 장면표 칸
-`name` · `kind`(`story` 면 그림) · `brand.caption`(box·ink·outline·plate) · `brand.accent`(plate 밑줄 색) · `scenes[]`: `src`(절대경로, 끝 카드는 없어도 됨) · `from`(영상 시작 초) · `dur`(초) · `speed`(영상 빠르기, 기본 1) · `text` · `pos`(upper·top·center·bottom) · `style`(장면만 다른 모양) · `font`(maruburi·gowun·myeongjo·noto — `brand.font` 또는 장면마다) · `size`(글자 px — box 50 · ink 66 · outline 54 · plate 76) · `fit`(`contain` = 스크린샷·문서, 위아래 검정, 글은 아래) · `sub`(작은 글) · `card`(끝 카드: `url` · `line`·`sub` 에서 `[ ]` 안은 금색)
+`name` · `kind`(`story` 면 그림) · `brand.caption`(box·ink·outline·plate) · `brand.accent`(plate 밑줄 색) · `scenes[]`: `src`(절대경로, 끝 카드는 없어도 됨) · `from`(영상 시작 초) · `dur`(초) · `speed`(영상 빠르기, 기본 1) · `text` · `pos`(upper·top·title·center·bottom·low) · `style`(장면만 다른 모양) · `font`(maruburi·gowun·myeongjo·noto — `brand.font` 또는 장면마다) · `size`(글자 px — box 50 · ink 66 · outline 54 · plate 76) · `fit`(`contain` = 스크린샷·문서, 위아래 검정, 글은 아래) · `sub`(작은 글) · `card`(끝 카드: `url` · `line`·`sub` 에서 `[ ]` 안은 금색)
 - **샘플 4번 모양** (2026-12-14 작성자 「릴스 샘플 4번처럼」 — 「내 아이폰 화면 나만 보는 법」): `brand.caption: pop`(굵은 흰 글자 + 두꺼운 검정 테두리, `[ ]` 안은 노랑) + 장면 `pos: low`(화면 70% 높이) + `brand.title: {"text": "첫 줄\n[둘째 줄]", "scenes": 4, "size": 88}`(위에 고정 제목, 앞 N장면). 예: `35.reels/20261214_만안초진저맨_샘플4/장면표.json`
 
 ## 화면 규칙

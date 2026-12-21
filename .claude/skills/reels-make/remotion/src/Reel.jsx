@@ -126,10 +126,11 @@ const EndCard = ({ card, still }) => {
   );
 };
 
-const Media = ({ s, still }) => {
+const Media = ({ s, still, first }) => {
   const f = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
-  const fade = still ? 1 : interpolate(f, [0, 6], [0, 1], { extrapolateRight: 'clamp' });
+  // 첫 장면은 검정에서 밝아지지 않고 바로 나온다 (2026-12-21 작성자 「첫 장면이 검정색으로 시작하는데, 앞으로는 이거 없애자. 바로 영상 나오게」)
+  const fade = still || first ? 1 : interpolate(f, [0, 6], [0, 1], { extrapolateRight: 'clamp' });
   // fit: cover(꽉 채움, 기본) · contain(스크린샷·문서 — 위아래 검정, 노하우드 11-12 릴스 견적서·문자 장면)
   const fit = s.fit === 'contain' ? 'contain' : 'cover';
   if (s.type === 'image') {
@@ -165,7 +166,7 @@ export const Reel = ({ scenes = [], fps = 30, brand = {}, still = false }) => {
         const st = s.style || base;
         return (
           <Sequence key={i} from={from} durationInFrames={len}>
-            {s.file ? <Media s={s} still={still} /> : null}
+            {s.file ? <Media s={s} still={still} first={i === 0} /> : null}
             {s.card ? <EndCard card={s.card} still={still} /> : null}
             <Caption text={s.text} pos={s.pos || (s.fit === 'contain' ? 'bottom' : 'upper')} size={s.size} style={st} accent={brand.accent} still={still} font={s.font || brand.font} />
             {s.sub ? <Caption text={s.sub} pos={s.pos === 'center' ? 'under' : 'center'} size={st === 'plate' ? 48 : 40} style={st} still={still} font={s.font || brand.font} /> : null}

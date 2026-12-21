@@ -12,6 +12,7 @@ python-frontmatter>=1.0
 
 # /write-photo 스킬 (실제 사진 EXIF 정렬 + jpg→png 변환)
 Pillow>=9.5
+pillow-heif>=0.16  # 아이폰 HEIC 사진 열기 (2026-12-21 Windows 에서 책가방 사진 못 열어 더함)
 
 # reels-ref / photocraft scripts (reel_scenes.py, dedupe_thumbs.py, make_burlap.py)
 numpy>=1.24

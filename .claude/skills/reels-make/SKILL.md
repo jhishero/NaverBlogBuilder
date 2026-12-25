@@ -50,7 +50,7 @@ allowed-tools:
 6. 결과 영상에서 컷마다 한 장씩 뽑아 겹침·잘림·금지어를 확인한 뒤 `code -r <mp4>` 로 작업창에 열고 보고.
 
 ## 장면표 칸
-`name` · `kind`(`story` 면 그림) · `brand.caption`(box·ink·outline·plate) · `brand.accent`(plate 밑줄 색) · `scenes[]`: `src`(절대경로, 끝 카드는 없어도 됨) · `from`(영상 시작 초) · `dur`(초) · `speed`(영상 빠르기, 기본 1) · `text` · `pos`(upper·top·title·center·bottom·low) · `style`(장면만 다른 모양) · `font`(maruburi·gowun·myeongjo·noto — `brand.font` 또는 장면마다) · `size`(글자 px — box 50 · ink 66 · outline 54 · plate 76) · `fit`(`contain` = 스크린샷·문서, 위아래 검정, 글은 아래) · `sub`(작은 글) · `card`(끝 카드: `url` · `line`·`sub` 에서 `[ ]` 안은 금색)
+`name` · `kind`(`story` 면 그림) · `brand.caption`(box·ink·outline·plate) · `brand.accent`(plate 밑줄 색) · `brand.captionDy`(이 릴스만 자막을 px 만큼 내림·올림, 예: 80) · `scenes[]`: `src`(절대경로, 끝 카드는 없어도 됨) · `from`(영상 시작 초) · `dur`(초) · `speed`(영상 빠르기, 기본 1) · `text` · `pos`(upper·top·title·center·bottom·low) · `style`(장면만 다른 모양) · `font`(maruburi·gowun·myeongjo·noto — `brand.font` 또는 장면마다) · `size`(글자 px — box 50 · ink 66 · outline 54 · plate 76) · `fit`(`contain` = 스크린샷·문서, 위아래 검정, 글은 아래) · `sub`(작은 글) · `card`(끝 카드: `url` · `line`·`sub` 에서 `[ ]` 안은 금색)
 - **샘플 4번 모양** (2026-12-14 작성자 「릴스 샘플 4번처럼」 — 「내 아이폰 화면 나만 보는 법」): `brand.caption: pop`(굵은 흰 글자 + 두꺼운 검정 테두리, `[ ]` 안은 노랑) + 장면 `pos: low`(화면 70% 높이) + `brand.title: {"text": "첫 줄\n[둘째 줄]", "scenes": 4, "size": 88}`(위에 고정 제목, 앞 N장면). 예: `35.reels/20261214_만안초진저맨_샘플4/장면표.json`
 
 ## 화면 규칙

@@ -91,7 +91,7 @@ const look = (style, size, accent, font) => {
     text: { fontFamily: noto, fontWeight: 900, fontSize: size || 76, lineHeight: 1.3, color: 'white' } };
 };
 
-const Caption = ({ text, pos = 'upper', size, style = 'box', accent, still, font }) => {
+const Caption = ({ text, pos = 'upper', size, style = 'box', accent, still, font, dy = 0 }) => {
   const f = useCurrentFrame();
   const o = still ? 1 : interpolate(f, [0, 8], [0, 1], { extrapolateRight: 'clamp' });
   const y = still ? 0 : interpolate(f, [0, 8], [24, 0], { extrapolateRight: 'clamp' });
@@ -99,7 +99,7 @@ const Caption = ({ text, pos = 'upper', size, style = 'box', accent, still, font
   useFonts([[L.text.fontFamily, L.text.fontWeight, String(text || '').replace(/[\[\]]/g, '')]]);
   if (!text) return null;
   return (
-    <div style={{ position: 'absolute', left: 100, right: 100, ...(POS[pos] || POS.upper), opacity: o, transform: `translateY(${y}px)`, display: 'flex', justifyContent: 'center' }}>
+    <div style={{ position: 'absolute', left: 100, right: 100, top: (POS[pos] || POS.upper).top + dy, opacity: o, transform: `translateY(${y}px)`, display: 'flex', justifyContent: 'center' }}>
       <div style={{ ...L.box, ...L.text, textAlign: 'center', whiteSpace: 'pre-line', wordBreak: 'keep-all' }}>{style === 'pop' ? hiY(text) : text}</div>
     </div>
   );
@@ -168,7 +168,8 @@ export const Reel = ({ scenes = [], fps = 30, brand = {}, still = false }) => {
           <Sequence key={i} from={from} durationInFrames={len}>
             {s.file ? <Media s={s} still={still} first={i === 0} /> : null}
             {s.card ? <EndCard card={s.card} still={still} /> : null}
-            <Caption text={s.text} pos={s.pos || (s.fit === 'contain' ? 'bottom' : 'upper')} size={s.size} style={st} accent={brand.accent} still={still} font={s.font || brand.font} />
+            {/* brand.captionDy: 장면표 하나만 자막 높이를 내림(+)·올림(-) px (2026-12-25 작성자 「영상 글씨 조금만 아래로 내리자」) */}
+            <Caption text={s.text} pos={s.pos || (s.fit === 'contain' ? 'bottom' : 'upper')} size={s.size} style={st} accent={brand.accent} still={still} font={s.font || brand.font} dy={brand.captionDy || 0} />
             {s.sub ? <Caption text={s.sub} pos={s.pos === 'center' ? 'under' : 'center'} size={st === 'plate' ? 48 : 40} style={st} still={still} font={s.font || brand.font} /> : null}
           </Sequence>
         );

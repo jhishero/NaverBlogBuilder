@@ -114,7 +114,7 @@ const EndCard = ({ card, still }) => {
     [noto, 500, (card.line || '여기는 “노하우드” 입니다.') + (card.sub || '노하우 중심, 목공 교육 공방에서 목공에 도전하세요')]]);
   const hi = (t) => String(t || '').split(/(\[[^\]]+\])/).map((p, i) => p.startsWith('[') ? <span key={i} style={{ color: gold }}>{p.slice(1, -1)}</span> : p);
   return (
-    <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', opacity: o, background: 'rgba(70,30,10,0.55)' }}>
+    <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', opacity: o, background: `rgba(70,30,10,${card.shade ?? 0.55})` }}>
       <div style={{ textAlign: 'center', color: 'white', padding: '0 90px' }}>
         <div style={{ fontFamily: poppins, fontWeight: 700, fontSize: 64, letterSpacing: 1 }}>{card.small || 'WELCOME TO'}</div>
         <div style={{ fontFamily: poppins, fontWeight: 700, fontSize: 150, lineHeight: 1.05, marginTop: 20, whiteSpace: 'pre-line' }}>{card.big || 'KNOW -\nHOWOOD'}</div>
@@ -175,9 +175,12 @@ export const Reel = ({ scenes = [], fps = 30, brand = {}, still = false }) => {
         );
       })}
       {brand.title ? (() => {
+        // brand.title.start: 제목을 몇 번째 장면부터 띄울지(기본 0) — 12-30 첫 장면에 썸네일을 넣고 제목은 그다음 영상에
+        const st0 = brand.title.start || 0;
         const n = brand.title.scenes || scenes.filter(s => !s.card).length;
-        const len = scenes.slice(0, n).reduce((a, s) => a + Math.round((s.dur || 3) * fps), 0);
-        return <Sequence from={0} durationInFrames={Math.max(1, len)}><Title t={brand.title} /></Sequence>;
+        const fr = (arr) => arr.reduce((a, s) => a + Math.round((s.dur || 3) * fps), 0);
+        const from0 = fr(scenes.slice(0, st0)), len = fr(scenes.slice(st0, st0 + n));
+        return <Sequence from={from0} durationInFrames={Math.max(1, len)}><Title t={brand.title} /></Sequence>;
       })() : null}
     </AbsoluteFill>
   );

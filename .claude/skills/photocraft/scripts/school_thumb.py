@@ -22,6 +22,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 ap = argparse.ArgumentParser()
 ap.add_argument("src"); ap.add_argument("out"); ap.add_argument("line1")
 ap.add_argument("--line2", default="목공 수업"); ap.add_argument("--y", type=int, default=200)
+ap.add_argument("--brand-up", type=int, default=0)   # 공방 이름 줄만 위로 올림(3024 기준 px) — 12-30 작성자 「노하우드 목공교육공방을 조금 위로 올리자」
 ap.add_argument("--brand", default="노하우드 목공교육공방")   # 12-08 작성자 「노하우드 목공교육공방으로 바꿔줘」
 ap.add_argument("--logo", default=os.path.join(ROOT, "docs", "10.input", "images", "로고", "노하우드_심볼_흰색.png"))
 ap.add_argument("--pil", action="store_true", help="PhotoCraft 가 있어도 PIL 로")
@@ -34,6 +35,7 @@ PILL = (930, 1260); L2_Y, L2_SIZE = 1180, 230
 # 글자 묶음 전체를 아래로 — 묶음 가운데가 그림 가운데보다 약간 위 (12-08 작성자 「전체적으로 글씨를 중앙보다 약간 위로 옮기자」)
 DY = 480
 BRAND_Y, L1_Y, L2_Y, PILL = BRAND_Y + DY, L1_Y + DY, L2_Y + DY, (PILL[0] + DY, PILL[1] + DY)
+BRAND_Y -= a.brand_up
 # 그늘: 글자 묶음 뒤를 어둡게 (위치 0=맨 위 ~ 1=맨 아래, 불투명도)
 SHADE = [(0, 0.28), (0.22, 0.52), (0.58, 0.52), (0.76, 0)]
 

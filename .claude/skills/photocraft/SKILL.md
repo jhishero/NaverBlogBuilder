@@ -138,3 +138,10 @@ py -3 -X utf8 .claude/skills/photocraft/scripts/fill.py .claude/skills/photocraf
 - 배경 제거는 흰 배경에선 깨끗하지만 머리카락 끝은 마스크 줄이기로 다듬어야 한다.
 - 설치 안 된 글꼴은 대체 글꼴로 그려진다(경고 확인). 붓글씨 계열이 적다.
 - PhotoCraft는 초기 알파 — 업데이트 후 `gen_index.py`로 명령 목록 갱신, recipes 재확인.
+- **0.25 업데이트 뒤 (2027-01-02)** — `pcraft.py` 가 알아서 처리한다:
+  - 업데이트 알림 창이 뜨면 모든 명령이 「modal dialog is open」 → 창에 Esc 를 보내 닫고 다시 (`_dismiss_modal`, Windows).
+  - 제어 토큰 파일을 다른 계정(Administrators)이 읽을 수 있으면 제어 모드로 안 켜짐 → 띄우기 전에 `~/.config/photocraft` 를 내 계정만 쓰게 (`_secure_token_dir`, Windows icacls · Mac chmod).
+  - 앞 명령이 끝나기 전 다음 명령을 거절(「is still running」) → 30초까지 기다렸다 다시 (`call`).
+  - 그래도 「제어 포트가 열리지 않음」이면 exe 를 `--control` 로 직접 띄워 stderr 를 본다.
+  - 업데이트가 작업 중에 PhotoCraft 를 일반 모드로 다시 켜 두면 제어 모드로 못 띄운다 → 작성자에게 창을 닫아 달라고 한다(직접 띄운 것이 아니면 끄지 않음).
+- 설치 안 된 글꼴이 필요하면(예: 고운돋움·고운바탕) Google Fonts GitHub(`google/fonts/ofl/…`)에서 받아 사용자 글꼴로 설치(`%LOCALAPPDATA%\Microsoft\Windows\Fonts` + HKCU 레지스트리) → PhotoCraft 를 다시 띄우면 보인다.

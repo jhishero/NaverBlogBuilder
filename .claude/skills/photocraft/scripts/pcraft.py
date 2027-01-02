@@ -55,6 +55,50 @@ def _app_running():
     return b"photocraft.exe" in out.lower()
 
 
+def _secure_token_dir():
+    """PhotoCraft 0.25+ 는 제어 토큰 파일을 다른 계정(Administrators 등)이 읽을 수 있으면 제어 모드로 안 켜진다
+    (stderr: 「control token file can be reached by others」, 2027-01-02). 토큰 폴더·파일을 내 계정만 쓰게 한다."""
+    d = os.path.dirname(TOKEN_FILE)
+    os.makedirs(d, exist_ok=True)
+    if os.name == "nt":
+        user = os.environ.get("USERNAME", "")
+        for target, perm in ((d, "(OI)(CI)F"), (TOKEN_FILE, "F")):
+            if os.path.exists(target) and user:
+                subprocess.run(["icacls", target, "/inheritance:r", "/grant:r", f"{user}:{perm}"], capture_output=True)
+    else:
+        os.chmod(d, 0o700)
+        if os.path.exists(TOKEN_FILE):
+            os.chmod(TOKEN_FILE, 0o600)
+
+
+def _dismiss_modal():
+    """업데이트 알림 같은 창이 떠 있으면 모든 명령이 「modal dialog is open」 으로 막힌다 → 창에 Esc 를 보낸다(마우스·포커스 안 씀).
+    UI Automation 으로는 단추가 안 보여서 PostMessage 를 쓴다. Windows 전용(다른 OS 는 아무것도 안 함)."""
+    if os.name != "nt":
+        return False
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    found = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cb(h, _):
+        n = u.GetWindowTextLengthW(h)
+        if n and u.IsWindowVisible(h):
+            b = ctypes.create_unicode_buffer(n + 1)
+            u.GetWindowTextW(h, b, n + 1)
+            if "PhotoCraft" in b.value:
+                found.append(h)
+        return True
+
+    u.EnumWindows(cb, 0)
+    for h in found:
+        u.PostMessageW(h, 0x100, 0x1B, 0x00010001)
+        time.sleep(0.08)
+        u.PostMessageW(h, 0x101, 0x1B, 0xC0010001)
+    return bool(found)
+
+
 class App:
     def __init__(self, port=PORT, read_root=None, write_root=None):
         self.read_root, self.write_root = read_root, write_root
@@ -86,15 +130,17 @@ class App:
                 time.sleep(0.25)
         elif _app_running():
             raise PCError("PhotoCraft가 제어 모드 없이 실행 중 — 사용자가 직접 닫은 뒤 다시 실행")
+        _secure_token_dir()
         subprocess.Popen([EXE, "--control", str(PORT), "--control-token-file", TOKEN_FILE,
                           "--automation-read-root", read_root, "--automation-write-root", write_root])
         for _ in range(wait * 4):
             if _port_open() and os.path.exists(TOKEN_FILE):
                 return cls(read_root=read_root, write_root=write_root)
             time.sleep(0.25)
-        raise PCError("PhotoCraft 제어 포트가 열리지 않음")
+        raise PCError("PhotoCraft 제어 포트가 열리지 않음 — 직접 띄워 오류를 보려면: "
+                      f"\"{EXE}\" --control {PORT} --control-token-file <임시파일> (창 닫힘 + stderr 확인)")
 
-    def call(self, method, params=None, raw=False):
+    def _send(self, method, params):
         self.n += 1
         req = {"id": self.n, "method": method, "params": params or {}}
         self.f.write((json.dumps(req, ensure_ascii=False) + "\n").encode("utf-8"))
@@ -105,6 +151,23 @@ class App:
                 raise PCError("연결 끊김")
             msg = json.loads(line)
             if msg.get("id") == self.n:
+                return msg
+
+    def call(self, method, params=None, raw=False, busy_wait=30):
+        """0.25+ : 앞 명령이 끝나기 전엔 「is still running」/「not available right now」로 거절 → 기다렸다 다시.
+        알림 창이 떠 있으면 「modal dialog is open」 → Esc 로 닫고 다시 (2027-01-02)."""
+        end = time.time() + busy_wait
+        while True:
+            msg = self._send(method, params)
+            if msg.get("ok") or time.time() > end:
+                break
+            err = json.dumps(msg.get("error"), ensure_ascii=False)
+            if "modal dialog" in err:
+                _dismiss_modal()
+                time.sleep(0.5)
+            elif "still running" in err or "not available right now" in err:
+                time.sleep(0.3)
+            else:
                 break
         if raw:
             return msg

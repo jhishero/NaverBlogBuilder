@@ -9,6 +9,15 @@ module.exports = {
   fns: {
     read: `() => { ${ED} ${WALK} return { version: D.document.version, comps: D.document.components.map(c => c['@ctype']), paras: paras.map((x, i) => ({ i, comp: x.ci, type: x.t, text: text(x), nodes: x.p.nodes.length })) }; }`,
     data: `() => { ${ED} return D; }`,
+    // 콜라주(사진 묶음): a.groups = [[사진 번호(1부터, 본문 사진 순서)…], …] → 이어진 사진들을 imageGroup 하나로 (2027-01-02 작성자 「콜라주로 넣어」)
+    collage: `a => { ${ED} const C = D.document.components; const imgs = C.filter(c => c['@ctype'] === 'image');
+      const drop = new Set(); const at = new Map();
+      for (const g of a.groups) { const list = g.map(n => imgs[n - 1]); if (list.some(x => !x)) return { why: 'no-image', g };
+        const grp = { id: 'SE-' + crypto.randomUUID(), layout: a.layout || 'collage', contentMode: 'normal', caption: null, images: list.map(x => Object.assign({}, x, { '@ctype': 'image' })), '@ctype': 'imageGroup' };
+        list.forEach((x, i) => { if (i === 0) at.set(x.id, grp); else drop.add(x.id); }); }
+      D.document.components = C.filter(c => !drop.has(c.id)).map(c => at.get(c.id) || c); E.setDocumentData(D);
+      const after = Object.values(SmartEditor._editors)[0].getDocumentData().document.components;
+      return { groups: after.filter(c => c['@ctype'] === 'imageGroup').map(c => (c.images || []).length), images: after.filter(c => c['@ctype'] === 'image').length }; }`,
     // 가려진 칸(발행 창 태그 입력 등)을 안쪽 스크롤로 보이게: a.sel
     reveal: `a => { const e = document.querySelector(a.sel); if (!e) return { why: 'not-found' }; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { rect: [r.x, r.y, r.width, r.height] }; }`,
     methods: `() => { const E = Object.values(SmartEditor._editors)[0]; const o = []; for (let p = E; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) o.push(...Object.getOwnPropertyNames(p)); return [...new Set(o)].filter(k => /document|undo|redo|history|content|insert|replace|select/i.test(k)).slice(0, 120); }`,
